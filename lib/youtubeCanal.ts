@@ -132,19 +132,30 @@ export type VideoDoCanal = {
 async function detalhes(ids: string[]): Promise<VideoDoCanal[] | null> {
   if (!API_KEY || ids.length === 0) return ids.length === 0 ? [] : null;
   const res = await comTempoLimite(
-    `https://www.googleapis.com/youtube/v3/videos?part=snippet&id=${ids.slice(0, 50).join(',')}&key=${API_KEY}`,
+    `https://www.googleapis.com/youtube/v3/videos?part=snippet,liveStreamingDetails&id=${ids.slice(0, 50).join(',')}&key=${API_KEY}`,
   );
   if (!res?.ok) return null;
   try {
     const data = await res.json();
-    return (data.items ?? []).map((i: any) => ({
-      videoId: i.id,
-      titulo: i.snippet?.title ?? '',
-      miniatura: i.snippet?.thumbnails?.medium?.url ?? i.snippet?.thumbnails?.default?.url ?? '',
-      publicadoEm: i.snippet?.publishedAt ?? '',
-      status: i.snippet?.liveBroadcastContent === 'live' ? 'live'
-        : i.snippet?.liveBroadcastContent === 'upcoming' ? 'upcoming' : 'none',
-    }));
+    return (data.items ?? []).map((i: any) => {
+      // 22 Nov 2026: o culto acabou às 20:20 e o card "Ao vivo" continuou
+      // aceso horas depois. `snippet.liveBroadcastContent` fica "live" por
+      // muito tempo depois do fim (enquanto o YouTube processa a gravação).
+      // O dado confiável é `liveStreamingDetails`: ao vivo = começou
+      // (actualStartTime) e ainda não terminou (sem actualEndTime).
+      const ld = i.liveStreamingDetails;
+      const comecou = !!ld?.actualStartTime;
+      const terminou = !!ld?.actualEndTime;
+      const status: VideoDoCanal['status'] = comecou && !terminou ? 'live'
+        : !comecou && i.snippet?.liveBroadcastContent === 'upcoming' ? 'upcoming' : 'none';
+      return {
+        videoId: i.id,
+        titulo: i.snippet?.title ?? '',
+        miniatura: i.snippet?.thumbnails?.medium?.url ?? i.snippet?.thumbnails?.default?.url ?? '',
+        publicadoEm: i.snippet?.publishedAt ?? '',
+        status,
+      };
+    });
   } catch {
     return null;
   }

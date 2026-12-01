@@ -52,7 +52,7 @@ export default function ChatGeralCard({
   return (
     <>
       <TouchableOpacity
-        style={[s.card, { backgroundColor: cores.cardBg, borderColor: naoLidas > 0 ? '#6A55E0' : cores.cardBorder }]}
+        style={[s.card, { backgroundColor: cores.cardBg, borderColor: naoLidas > 0 ? '#25D366' : cores.cardBorder }]}
         activeOpacity={0.85}
         onPress={() => setAberto(true)}
       >
@@ -63,7 +63,7 @@ export default function ChatGeralCard({
           <View style={s.linhaTopo}>
             <Text style={[s.titulo, { color: cores.textPrimary }]} numberOfLines={1}>{t('chatGeral.titulo')}</Text>
             {!!resumo?.ultima_em && (
-              <Text style={[s.hora, { color: naoLidas > 0 ? '#6A55E0' : cores.textMuted }]}>{quandoCurto(resumo.ultima_em)}</Text>
+              <Text style={[s.hora, { color: naoLidas > 0 ? '#1DAA61' : cores.textMuted }]}>{quandoCurto(resumo.ultima_em)}</Text>
             )}
           </View>
           <View style={s.linhaTopo}>
@@ -94,11 +94,11 @@ export default function ChatGeralCard({
 
 const s = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 16 },
-  icone: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#6A55E0', alignItems: 'center', justifyContent: 'center' },
+  icone: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#008069', alignItems: 'center', justifyContent: 'center' },
   linhaTopo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titulo: { flex: 1, fontSize: 15.5, fontWeight: '800' },
   hora: { fontSize: 11.5, fontWeight: '600' },
   previa: { flex: 1, fontSize: 13, marginTop: 3 },
-  badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: '#6A55E0', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, marginTop: 3 },
+  badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, marginTop: 3 },
   badgeTexto: { color: '#fff', fontSize: 11.5, fontWeight: '800' },
 });

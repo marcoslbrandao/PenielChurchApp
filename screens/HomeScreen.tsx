@@ -1002,7 +1002,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
   const LIVRO_VERSICULO_DIA = useMemo(() => resolverLivroDoVersiculo(VERSICULO_DIA_RAW.ref), [VERSICULO_DIA_RAW.ref]);
   const versiculoTexto = getTextoVersiculo(VERSICULO_DIA_RAW, i18n.language);
   const versiculoRef = getReferenciaVersiculo(VERSICULO_DIA_RAW, i18n.language);
-  const versiculoVersaoIdioma = getVersaoVersiculo(i18n.language);
+  const versiculoVersaoIdioma = getVersaoVersiculo(i18n.language, VERSICULO_DIA_RAW);
 
   const [salvandoVersiculo, setSalvandoVersiculo] = useState(false);
   const handleSalvarVersiculo = async () => {

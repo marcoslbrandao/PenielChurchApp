@@ -25,6 +25,12 @@ export type ConversaResumo = {
   ultima_em: string;
   nao_lidas: number;
   protegida: boolean;
+  /** Grupo criado por um membro (01/12/2026). No grupo, `outro_nome` é o
+   *  nome do grupo e `outro_id` vem nulo. Opcionais: o banco antigo não manda. */
+  grupo?: boolean;
+  membros?: number;
+  dono?: boolean;
+  ultima_autor?: string | null;
 };
 
 export type MembroParaConversa = { user_id: string; nome: string; foto: string | null };
@@ -130,6 +136,55 @@ export function erroDaConversa(t: TFunction, mensagem?: string | null): string |
     case 'peniel_sem_acesso': return t('conversas.erroSemAcesso');
     case 'peniel_motivo': return t('conversas.erroMotivo');
     case 'peniel_so_menor': return t('conversas.erroSoMenor');
+    case 'peniel_grupo_dois': return t('grupoConversa.erroDois');
     default: return null;
   }
+}
+
+// ── Grupos de conversa (01/12/2026) ─────────────────────────────────────────
+// Qualquer membro cria; o dono adiciona, tira, renomeia e apaga. Mensagens
+// somem em 15 dias. Sem a proteção de menores da conversa a dois (decisão do
+// Marcos) — mas se o grupo ficar só com um adulto e um menor, o envio para
+// (peniel_grupo_dois). Regras no banco: migração 20261201120000.
+
+export type MembroDoGrupo = { user_id: string; nome: string; foto: string | null; dono: boolean };
+
+export type ResultadoCriarGrupo =
+  | { status: 'ok'; conversa_id: string }
+  | { status: 'sem_acesso' | 'nome' | 'poucos' | 'erro' };
+
+export async function criarGrupoConversa(nome: string, membros: string[]): Promise<ResultadoCriarGrupo> {
+  const { data, error } = await supabase.rpc('criar_grupo_conversa', { p_nome: nome, p_membros: membros });
+  if (error || !data) return { status: 'erro' };
+  return data as ResultadoCriarGrupo;
+}
+
+export async function membrosDoGrupo(conversa: string): Promise<MembroDoGrupo[]> {
+  const { data, error } = await supabase.rpc('grupo_conversa_membros', { p_conversa: conversa });
+  return error ? [] : ((data ?? []) as MembroDoGrupo[]);
+}
+
+export async function adicionarAoGrupo(conversa: string, membros: string[]): Promise<number> {
+  const { data, error } = await supabase.rpc('grupo_conversa_adicionar', { p_conversa: conversa, p_membros: membros });
+  return error ? -1 : Number(data ?? 0);
+}
+
+export async function removerDoGrupo(conversa: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('grupo_conversa_remover', { p_conversa: conversa, p_user: userId });
+  return !error && data === true;
+}
+
+export async function sairDoGrupo(conversa: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('grupo_conversa_sair', { p_conversa: conversa });
+  return !error && data === true;
+}
+
+export async function renomearGrupo(conversa: string, nome: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('grupo_conversa_renomear', { p_conversa: conversa, p_nome: nome });
+  return !error && data === true;
+}
+
+export async function apagarGrupo(conversa: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('grupo_conversa_apagar', { p_conversa: conversa });
+  return !error && data === true;
 }

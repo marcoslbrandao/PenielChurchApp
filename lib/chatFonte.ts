@@ -35,14 +35,20 @@ export type FonteChat = {
   titulo: string;
   subtitulo: string;
   cor: string;
+  /** Grupo de conversa criado por membro (01/12/2026), tipo 'privada'. */
+  grupoConversa?: boolean;
+  /** 'whatsapp' = cores do WhatsApp (só o Chat da Igreja, 01/12/2026). */
+  visual?: 'whatsapp';
 };
 
-export const COR_IGREJA = '#6A55E0';
+// Verde do WhatsApp (01/12/2026): o Marcos quer migrar a igreja do WhatsApp
+// para este chat, e o mesmo verde ajuda os mais velhos a não estranharem.
+export const COR_IGREJA = '#008069';
 
 export function fonteIgreja(t: TFunction): FonteChat {
   return {
     tipo: 'geral', destino: 'igreja', tabela: 'chat_geral_mensagens', tabelaReacoes: 'chat_geral_reacoes',
-    bucket: BUCKET_CHAT_GERAL, titulo: t('chatGeral.titulo'), subtitulo: t('chatGeral.subtitulo'), cor: COR_IGREJA,
+    bucket: BUCKET_CHAT_GERAL, titulo: t('chatGeral.titulo'), subtitulo: t('chatGeral.subtitulo'), cor: COR_IGREJA, visual: 'whatsapp',
   };
 }
 
@@ -166,4 +172,18 @@ export async function infoDaMensagem(f: FonteChat, mensagemId: string): Promise<
     ? await supabase.rpc('conversa_info_mensagem', { p_mensagem: mensagemId })
     : await supabase.rpc('chat_info_mensagem', { p_chat: f.tipo, p_mensagem: mensagemId });
   return error ? [] : ((data ?? []) as LinhaInfo[]);
+}
+
+export const COR_GRUPO_CONVERSA = '#1F8A70';
+
+/** Grupo criado por um membro (01/12/2026). É uma conversa da mesma tabela
+ *  das privadas, então tabela, bucket e Realtime são os mesmos. */
+export function fonteGrupoConversa(t: TFunction, conversa: string, nome: string, membros: number): FonteChat {
+  return {
+    ...fontePrivada(t, conversa, nome, false),
+    grupoConversa: true,
+    subtitulo: t('grupoConversa.subtitulo', { n: membros }),
+    aviso: t('grupoConversa.aviso'),
+    cor: COR_GRUPO_CONVERSA,
+  };
 }

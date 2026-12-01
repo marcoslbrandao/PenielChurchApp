@@ -44,7 +44,7 @@ const GRUPOS_DO_CHAT: { id: string; chave: string; padrao: string; icone: keyof 
   { id: 'infantil', chave: 'compartilhar.infantil', padrao: 'Ministério Infantil', icone: 'happy-outline', cor: '#EF6C00' },
 ];
 
-const COR_IGREJA = '#6A55E0';
+const COR_IGREJA = '#008069'; // verde do WhatsApp (01/12/2026)
 
 export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: () => void }) {
   const { t } = useTranslation();

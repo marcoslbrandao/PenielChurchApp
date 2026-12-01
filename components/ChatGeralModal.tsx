@@ -35,6 +35,7 @@ import BotaoNegrito from './BotaoNegrito';
 import EscolherEmoji from './EscolherEmoji';
 import MemesModal from './MemesModal';
 import { memeParaEnviar, salvarMemeDeUrl, type Meme } from '../lib/memes';
+import { gifParaEnviar, type Gif } from '../lib/gifs';
 import { colarDisponivel, temImagemParaColar, colarImagem } from '../lib/colarImagem';
 import { useEmojisFavoritos } from '../lib/emojisFavoritos';
 import { alternarNegrito, semFormatacao } from '../lib/negrito';
@@ -54,13 +55,48 @@ import { NavigationContext } from '@react-navigation/native';
 // leem e escrevem; o autor apaga a própria mensagem; o Admin apaga qualquer
 // uma, vê denúncias e silencia. Esta tela só reflete isso.
 
-const COR = '#6A55E0';
+const COR = '#008069';
 
 // Cor e bucket do chat aberto, para as peças lá de baixo (foto, vídeo,
 // arquivo, "Reações e visualizações") — 18/10/2026, tela única dos chats.
-const ChatCtx = createContext<{ cor: string; bucket: string }>({ cor: COR, bucket: BUCKET_CHAT_GERAL });
+const ChatCtx = createContext<{ cor: string; bucket: string; mb: MinhaBolha }>({ cor: COR, bucket: BUCKET_CHAT_GERAL, mb: minhaBolha(COR, false, false) });
 
-function paletaChat(isDark: boolean) {
+// ─── Cores da MINHA bolha (01/12/2026) ──────────────────────────────────────
+// No padrão de sempre, a minha bolha é a cor do chat com letra branca. No
+// Chat da Igreja ela fica igual à do WhatsApp (verde-claro com letra escura;
+// verde-escuro no modo escuro), para os mais velhos não estranharem a troca.
+type MinhaBolha = {
+  bg: string; texto: string; suave: string; hora: string;
+  trilho: string; progresso: string; link: string; fundoInterno: string;
+};
+function minhaBolha(cor: string, whatsapp: boolean, isDark: boolean): MinhaBolha {
+  if (whatsapp && !isDark) return {
+    bg: '#D9FDD3', texto: '#111B21', suave: 'rgba(17,27,33,0.72)', hora: 'rgba(17,27,33,0.5)',
+    trilho: 'rgba(17,27,33,0.18)', progresso: '#00A884', link: '#027EB5', fundoInterno: 'rgba(17,27,33,0.06)',
+  };
+  if (whatsapp && isDark) return {
+    bg: '#005C4B', texto: '#E9EDEF', suave: 'rgba(233,237,239,0.85)', hora: 'rgba(233,237,239,0.6)',
+    trilho: 'rgba(255,255,255,0.3)', progresso: '#FFFFFF', link: '#53BDEB', fundoInterno: 'rgba(0,0,0,0.18)',
+  };
+  return {
+    bg: cor, texto: '#fff', suave: 'rgba(255,255,255,0.85)', hora: 'rgba(255,255,255,0.7)',
+    trilho: 'rgba(255,255,255,0.35)', progresso: '#fff', link: '#fff', fundoInterno: 'rgba(255,255,255,0.16)',
+  };
+}
+
+function paletaChat(isDark: boolean, whatsapp = false) {
+  // Chat da Igreja no visual do WhatsApp (01/12/2026).
+  if (whatsapp) return isDark ? {
+    bg: '#0B141A', bubbleOtherBg: '#202C33', bubbleOtherBorder: '#202C33',
+    text: '#E9EDEF', textMuted: '#8696A0', inputBg: '#2A3942', inputBarBg: '#1F2C34',
+    inputBarBorder: '#1F2C34', emptyIcon: '#3B4A54', placeholder: '#8696A0',
+    sheetBg: '#1F2C34', chipBg: '#2A3942', diaBg: '#182229',
+  } : {
+    bg: '#EFEAE2', bubbleOtherBg: '#FFFFFF', bubbleOtherBorder: '#FFFFFF',
+    text: '#111B21', textMuted: '#667781', inputBg: '#FFFFFF', inputBarBg: '#F0F2F5',
+    inputBarBorder: '#E9EDEF', emptyIcon: '#B9C3BD', placeholder: '#8696A0',
+    sheetBg: '#FFFFFF', chipBg: '#F0F2F5', diaBg: '#FFFFFF',
+  };
   return isDark ? {
     bg: '#0E0B22', bubbleOtherBg: '#1C1940', bubbleOtherBorder: '#332D5C',
     text: '#F1EFFA', textMuted: '#A69FD6', inputBg: '#241F4D', inputBarBg: '#1C1940',
@@ -96,7 +132,7 @@ type MidiaLocal = {
 // responder, quem viu, prévia de links, anexos, áudio, negrito, moderação.
 export default function ChatGeralModal({
   visible, userId, ehAdmin, onClose, compartilhado, onCompartilhadoUsado,
-  fonte: fonteProp, autorNome = '',
+  fonte: fonteProp, autorNome = '', onCabecalho, children,
 }: {
   visible: boolean;
   userId: string;
@@ -110,17 +146,27 @@ export default function ChatGeralModal({
   compartilhado?: Compartilhado | null;
   /** Avisado quando o conteúdo compartilhado já foi aplicado à tela. */
   onCompartilhadoUsado?: () => void;
+  /** Toque no nome do chat (grupo de conversa: abre "Dados do grupo"). */
+  onCabecalho?: () => void;
+  /** Telas que abrem POR CIMA deste chat (ex.: Dados do grupo). Ficam dentro
+   *  do Modal: dois Modals irmãos trocando juntos travam no iPhone. */
+  children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   const { isDark } = useTheme();
   const fonte = useMemo(() => fonteProp ?? fonteIgreja(t), [fonteProp, t]);
-  // A cor do chat (roxo na Igreja, a cor do grupo, a da Banda).
-  const COR = fonte.cor;
-  const ctx = useMemo(() => ({ cor: fonte.cor, bucket: fonte.bucket }), [fonte.cor, fonte.bucket]);
+  // A cor do chat (verde WhatsApp na Igreja, a cor do grupo, a da Banda).
+  // No modo escuro o verde do WhatsApp fica mais claro, para ser lido.
+  const whatsapp = fonte.visual === 'whatsapp';
+  const COR = whatsapp && isDark ? '#00A884' : fonte.cor;
+  const MB = useMemo(() => minhaBolha(fonte.cor, whatsapp, isDark), [fonte.cor, whatsapp, isDark]);
+  const ctx = useMemo(() => ({ cor: COR, bucket: fonte.bucket, mb: MB }), [COR, fonte.bucket, MB]);
   const destinoUpload = fonte.prefixo ? { bucket: fonte.bucket, prefixo: fonte.prefixo } : undefined;
   const obterUrl = useCallback((c: string) => urlDaMidia(c, fonte.bucket), [fonte.bucket]);
-  const C = useMemo(() => paletaChat(isDark), [isDark]);
-  const cs = useMemo(() => buildStyles(C, COR), [C, COR]);
+  const C = useMemo(() => paletaChat(isDark, whatsapp), [isDark, whatsapp]);
+  const cs = useMemo(() => buildStyles(C, COR, whatsapp
+    ? { header: isDark ? '#1F2C34' : '#008069', envio: '#00A884' }
+    : undefined), [C, COR, whatsapp, isDark]);
 
   const [mensagens, setMensagens] = useState<MensagemGeral[]>([]);
   const [reacoes, setReacoes] = useState<Reacao[]>([]);
@@ -419,6 +465,14 @@ export default function ChatGeralModal({
     if (!a) { Alert.alert(t('chatGeral.erroEnviar'), t('chatGeral.erroEnviarTexto')); return; }
     await enviarImagem(a);
   };
+  const enviarGif = async (g: Gif) => {
+    setMemesAberto(false);
+    setEnviando(true);
+    const a = await gifParaEnviar(g);
+    setEnviando(false);
+    if (!a) { Alert.alert(t('chatGeral.erroEnviar'), t('chatGeral.erroEnviarTexto')); return; }
+    await enviarImagem(a);
+  };
   const salvarComoMeme = async (msg: MensagemGeral) => {
     setMenuDe(null);
     if (!msg.midia_path) return;
@@ -706,12 +760,15 @@ export default function ChatGeralModal({
   // ── Bolha ─────────────────────────────────────────────────────────────────
   const renderMensagem = (m: MensagemGeral) => {
     const minha = m.autor_id === userId;
-    const corTexto = minha ? '#fff' : C.text;
+    const corTexto = minha ? MB.texto : C.text;
     const original = m.resposta_a ? porId.get(m.resposta_a) : null;
     const chips = reacoesPorMsg.get(m.id) ?? [];
     const nDen = denuncias[m.id] ?? 0;
     // Foto e vídeo ocupam a bolha toda (sem o respiro do texto).
     const ehFoto = m.tipo === 'imagem' || (m.tipo === 'video' && !!m.midia_path);
+    // Figurinha (01/12/2026): .webp sem legenda aparece solta, sem balão,
+    // como no WhatsApp.
+    const ehFigurinha = m.tipo === 'imagem' && !!m.midia_path && /\.webp$/i.test(m.midia_path) && !m.texto && !m.resposta_a;
 
     return (
       <View style={[cs.bubbleRow, minha && cs.bubbleRowMine]}>
@@ -719,7 +776,8 @@ export default function ChatGeralModal({
           <Pressable
             onLongPress={() => { Keyboard.dismiss(); setMenuDe(m); }}
             delayLongPress={300}
-            style={[cs.bubble, minha ? { backgroundColor: COR } : cs.bubbleOther, ehFoto && cs.bubbleFoto]}
+            style={[cs.bubble, minha ? { backgroundColor: MB.bg } : cs.bubbleOther, ehFoto && cs.bubbleFoto,
+              ehFigurinha && { backgroundColor: 'transparent', borderWidth: 0, padding: 0 }]}
           >
             {!minha && (
               <Text style={[cs.autorNome, ehFoto && { paddingHorizontal: 8, paddingTop: 4 }]}>
@@ -728,12 +786,12 @@ export default function ChatGeralModal({
             )}
 
             {m.resposta_a && (
-              <View style={[cs.citacao, { backgroundColor: minha ? 'rgba(255,255,255,0.18)' : C.chipBg }, ehFoto && { margin: 4 }]}>
-                <Text style={[cs.citacaoNome, { color: minha ? '#fff' : COR }]} numberOfLines={1}>
+              <View style={[cs.citacao, { backgroundColor: minha ? MB.fundoInterno : C.chipBg }, ehFoto && { margin: 4 }]}>
+                <Text style={[cs.citacaoNome, { color: minha ? (whatsapp ? COR : MB.texto) : COR }]} numberOfLines={1}>
                   {original ? (original.autor_id === userId ? t('chatGeral.voce') : original.autor_nome) : t('chatGeral.mensagemAnterior')}
                 </Text>
                 {original && (
-                  <Text style={[cs.citacaoTexto, { color: minha ? 'rgba(255,255,255,0.85)' : C.textMuted }]} numberOfLines={2}>
+                  <Text style={[cs.citacaoTexto, { color: minha ? MB.suave : C.textMuted }]} numberOfLines={2}>
                     {resumo(original)}
                   </Text>
                 )}
@@ -745,6 +803,7 @@ export default function ChatGeralModal({
                 caminho={m.midia_path}
                 largura={m.midia_largura}
                 altura={m.midia_altura}
+                figurinha={ehFigurinha}
                 onAbrir={url => setFotoAberta(url)}
                 onLongPress={() => setMenuDe(m)}
               />
@@ -756,8 +815,8 @@ export default function ChatGeralModal({
                 onAtivar={() => setAudioAtivo(m.id)}
                 onTerminar={() => setAudioAtivo(a => (a === m.id ? null : a))}
                 corTexto={corTexto}
-                corTrilho={minha ? 'rgba(255,255,255,0.35)' : C.bubbleOtherBorder}
-                corProgresso={minha ? '#fff' : COR}
+                corTrilho={minha ? MB.trilho : C.bubbleOtherBorder}
+                corProgresso={minha ? MB.progresso : COR}
                 onLongPress={() => setMenuDe(m)}
                 obterUrl={obterUrl}
               />
@@ -774,7 +833,7 @@ export default function ChatGeralModal({
             ) : m.tipo === 'arquivo' && m.midia_path && anexoEhAudio(m) ? (
               <View style={{ gap: 4 }}>
                 <View style={st.anexoAudioNome}>
-                  <Ionicons name="musical-notes" size={13} color={minha ? 'rgba(255,255,255,0.85)' : COR} />
+                  <Ionicons name="musical-notes" size={13} color={minha ? MB.suave : COR} />
                   <Text style={[st.anexoAudioTexto, { color: corTexto }]} numberOfLines={2}>{m.midia_nome}</Text>
                 </View>
                 <AudioMensagem
@@ -784,8 +843,8 @@ export default function ChatGeralModal({
                   onAtivar={() => setAudioAtivo(m.id)}
                   onTerminar={() => setAudioAtivo(a => (a === m.id ? null : a))}
                   corTexto={corTexto}
-                  corTrilho={minha ? 'rgba(255,255,255,0.35)' : C.bubbleOtherBorder}
-                  corProgresso={minha ? '#fff' : COR}
+                  corTrilho={minha ? MB.trilho : C.bubbleOtherBorder}
+                  corProgresso={minha ? MB.progresso : COR}
                   onLongPress={() => setMenuDe(m)}
                   obterUrl={obterUrl}
                 />
@@ -809,14 +868,14 @@ export default function ChatGeralModal({
                 <TextoComLinks
                   texto={m.texto}
                   style={[cs.bubbleText, { color: corTexto }]}
-                  corLink={minha ? '#fff' : COR}
+                  corLink={minha ? MB.link : COR}
                   onLongPress={() => setMenuDe(m)}
                 />
               </View>
             )}
             {m.tipo === 'texto' && !soLinkDeImagem(m.texto) && <PreviaLink texto={m.texto} minha={minha} C={C} />}
 
-            <Text style={[cs.hora, { color: minha ? 'rgba(255,255,255,0.7)' : C.textMuted }, ehFoto && { paddingHorizontal: 8, paddingBottom: 4 }]}>
+            <Text style={[cs.hora, { color: minha && !ehFigurinha ? MB.hora : C.textMuted }, ehFoto && { paddingHorizontal: 8, paddingBottom: 4 }]}>
               {horaCurta(m.created_at)}
             </Text>
           </Pressable>
@@ -863,13 +922,19 @@ export default function ChatGeralModal({
           <TouchableOpacity onPress={fechar} style={cs.headerBtn} hitSlop={10}>
             <Ionicons name="chevron-back" size={24} color="#fff" />
           </TouchableOpacity>
-          <View style={{ flex: 1 }}>
+          <TouchableOpacity style={{ flex: 1 }} disabled={!onCabecalho} onPress={onCabecalho} activeOpacity={0.7}>
             <Text style={cs.headerTitle} numberOfLines={1}>{fonte.titulo}</Text>
             <Text style={cs.headerSub} numberOfLines={1}>{fonte.subtitulo}</Text>
-          </View>
-          <TouchableOpacity onPress={() => Alert.alert(fonte.titulo, fonte.aviso ?? t('chatGeral.aviso15dias'))} hitSlop={10} style={cs.headerBtn}>
-            <Ionicons name="information-circle-outline" size={22} color="rgba(255,255,255,0.8)" />
           </TouchableOpacity>
+          {onCabecalho ? (
+            <TouchableOpacity onPress={onCabecalho} hitSlop={10} style={cs.headerBtn}>
+              <Ionicons name="people-outline" size={22} color="rgba(255,255,255,0.9)" />
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity onPress={() => Alert.alert(fonte.titulo, fonte.aviso ?? t('chatGeral.aviso15dias'))} hitSlop={10} style={cs.headerBtn}>
+              <Ionicons name="information-circle-outline" size={22} color="rgba(255,255,255,0.8)" />
+            </TouchableOpacity>
+          )}
         </View>
 
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -969,9 +1034,13 @@ export default function ChatGeralModal({
                 </TouchableOpacity>
               )}
               {!gravando && (
+                // Antes era só um 😊 e ninguém achava (01/12/2026): agora é a
+                // etiqueta "GIF", como no WhatsApp, e abre GIFs, memes e figurinhas.
                 <TouchableOpacity onPress={() => { Keyboard.dismiss(); setMemesAberto(true); }} style={cs.anexarBtn} disabled={enviando} hitSlop={6}
-                  accessibilityLabel={t('memes.titulo')}>
-                  <Ionicons name="happy-outline" size={26} color={COR} />
+                  accessibilityLabel={t('memes.tituloNovo')}>
+                  <View style={[cs.gifBtn, { borderColor: COR }]}>
+                    <Text style={[cs.gifBtnTexto, { color: COR }]}>GIF</Text>
+                  </View>
                 </TouchableOpacity>
               )}
               {!gravando && (
@@ -1022,7 +1091,7 @@ export default function ChatGeralModal({
           )}
         </KeyboardAvoidingView>
 
-        <MemesModal visivel={memesAberto} onFechar={() => setMemesAberto(false)} onEscolher={enviarMeme} userId={userId} ehAdmin={ehAdmin} cor={COR} />
+        <MemesModal visivel={memesAberto} onFechar={() => setMemesAberto(false)} onEscolher={enviarMeme} onEscolherGif={enviarGif} userId={userId} ehAdmin={ehAdmin} cor={COR} />
 
         {/* ── Menu ao segurar a mensagem ─────────────────────────────────── */}
         <Modal visible={!!menuDe} transparent animationType="fade" onRequestClose={() => setMenuDe(null)}>
@@ -1057,7 +1126,7 @@ export default function ChatGeralModal({
                 )}
                 {/* Denunciar e Bloquear voltaram (17/10/2026): exigência da
                     diretriz 1.2 da Apple. Apagar continua só autor e admin. */}
-                {menuDe.autor_id !== userId && fonte.tipo !== 'privada' && !!navigation && (
+                {menuDe.autor_id !== userId && (fonte.tipo !== 'privada' || fonte.grupoConversa) && !!navigation && (
                   <ItemMenu icone="chatbubble-ellipses-outline" texto={t('conversas.mensagemPrivadaPara', { nome: menuDe.autor_nome })} cor={C.text} onPress={() => mensagemPrivada(menuDe)} />
                 )}
                 {menuDe.autor_id !== userId && (
@@ -1123,6 +1192,7 @@ export default function ChatGeralModal({
             )}
           </Pressable>
         </Modal>
+        {children}
       </View>
     </Modal>
     </ChatCtx.Provider>
@@ -1207,10 +1277,10 @@ function ItemMenu({ icone, texto, cor, onPress }: { icone: keyof typeof Ionicons
 }
 
 function FotoDaMensagem({
-  caminho, largura, altura, onAbrir, onLongPress,
+  caminho, largura, altura, onAbrir, onLongPress, figurinha = false,
 }: {
   caminho: string; largura: number | null; altura: number | null;
-  onAbrir: (url: string) => void; onLongPress: () => void;
+  onAbrir: (url: string) => void; onLongPress: () => void; figurinha?: boolean;
 }) {
   const { bucket } = useContext(ChatCtx);
   const [url, setUrl] = useState<string | null>(() => urlGuardada(caminho, bucket));
@@ -1222,15 +1292,15 @@ function FotoDaMensagem({
     return () => { vivo = false; };
   }, [caminho, url]);
 
-  const W = 230;
+  const W = figurinha ? 150 : 230;
   const proporcao = largura && altura ? altura / largura : 0.75;
-  const H = Math.max(110, Math.min(320, Math.round(W * proporcao)));
+  const H = figurinha ? 150 : Math.max(110, Math.min(320, Math.round(W * proporcao)));
 
   return (
     <Pressable onPress={() => { if (url) onAbrir(url); }} onLongPress={onLongPress} delayLongPress={300}>
-      <View style={[st.foto, { width: W, height: H }]}>
+      <View style={[st.foto, { width: W, height: H }, figurinha && { backgroundColor: 'transparent' }]}>
         {url ? (
-          <Image source={{ uri: url }} style={{ width: W, height: H }} resizeMode="cover" />
+          <Image source={{ uri: url }} style={{ width: W, height: H }} resizeMode={figurinha ? 'contain' : 'cover'} />
         ) : erro ? (
           <Ionicons name="image-outline" size={30} color="rgba(255,255,255,0.6)" />
         ) : (
@@ -1328,7 +1398,7 @@ function ArquivoDaMensagem({
   caminho: string; nome: string; tamanho: number | null; minha: boolean; C: PaletaChat;
   onLongPress: () => void; erroTexto: string;
 }) {
-  const { bucket } = useContext(ChatCtx);
+  const { bucket, mb } = useContext(ChatCtx);
   const [abrindo, setAbrindo] = useState(false);
   const ext = (caminho.split('.').pop() ?? '').toLowerCase();
   const icone: { nome: keyof typeof Ionicons.glyphMap; cor: string } =
@@ -1338,9 +1408,9 @@ function ArquivoDaMensagem({
     ext === 'ppt' || ext === 'pptx' ? { nome: 'easel', cor: '#D24726' } :
     ext === 'zip' ? { nome: 'archive', cor: '#8C8799' } :
     { nome: 'document', cor: '#8C8799' };
-  const fundo = minha ? 'rgba(255,255,255,0.16)' : C.chipBg;
-  const corTexto = minha ? '#fff' : C.text;
-  const corSub = minha ? 'rgba(255,255,255,0.75)' : C.textMuted;
+  const fundo = minha ? mb.fundoInterno : C.chipBg;
+  const corTexto = minha ? mb.texto : C.text;
+  const corSub = minha ? mb.suave : C.textMuted;
   const abrir = async () => {
     if (abrindo) return;
     setAbrindo(true);
@@ -1371,6 +1441,7 @@ function ArquivoDaMensagem({
 // da página pelo app, então mostram um cartão com o ícone e o nome do site — o
 // toque abre no app da pessoa quando ele está instalado.
 function PreviaLink({ texto, minha, C }: { texto: string; minha: boolean; C: PaletaChat }) {
+  const { mb } = useContext(ChatCtx);
   const url = useMemo(() => {
     const link = separarLinks(texto).find(tr => tr.tipo === 'link');
     return link && link.tipo === 'link' ? link.url : null;
@@ -1378,8 +1449,8 @@ function PreviaLink({ texto, minha, C }: { texto: string; minha: boolean; C: Pal
   if (!url) return null;
   const abrir = () => { Linking.openURL(url).catch(() => {}); };
   const yt = extractYoutubeId(url);
-  const fundo = minha ? 'rgba(255,255,255,0.16)' : C.chipBg;
-  const corTexto = minha ? '#fff' : C.text;
+  const fundo = minha ? mb.fundoInterno : C.chipBg;
+  const corTexto = minha ? mb.texto : C.text;
 
   if (yt) {
     return (
@@ -1410,7 +1481,7 @@ function PreviaLink({ texto, minha, C }: { texto: string; minha: boolean; C: Pal
     <TouchableOpacity onPress={abrir} activeOpacity={0.85} style={[st.previa, st.previaLinha, { backgroundColor: fundo }]}>
       <Ionicons name={icone.nome} size={20} color={icone.cor} />
       <Text style={[st.previaSite, { color: corTexto, flex: 1 }]} numberOfLines={1}>{icone.site}</Text>
-      <Ionicons name="open-outline" size={15} color={minha ? 'rgba(255,255,255,0.8)' : C.textMuted} />
+      <Ionicons name="open-outline" size={15} color={minha ? mb.suave : C.textMuted} />
     </TouchableOpacity>
   );
 }
@@ -1449,9 +1520,9 @@ const st = StyleSheet.create({
   anexoAudioTexto: { fontSize: 12.5, fontWeight: '600', flexShrink: 1 },
 });
 
-function buildStyles(C: PaletaChat, COR: string) { return StyleSheet.create({
+function buildStyles(C: PaletaChat, COR: string, extra?: { header: string; envio: string }) { return StyleSheet.create({
   safe: { flex: 1, backgroundColor: C.bg },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 14, backgroundColor: COR },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingBottom: 14, backgroundColor: extra?.header ?? COR },
   headerBtn: { padding: 8, minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -8 },
   headerTitle: { fontSize: 16, fontWeight: '800', color: '#fff' },
   headerSub: { fontSize: 11, color: 'rgba(255,255,255,0.75)', marginTop: 1 },
@@ -1492,7 +1563,9 @@ function buildStyles(C: PaletaChat, COR: string) { return StyleSheet.create({
   // sumiam (11/10/2026). Como linha, o flex vale para a largura.
   gravadorAberto: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   input: { flex: 1, maxHeight: 110, backgroundColor: C.inputBg, borderRadius: 19, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 9, fontSize: 15, color: C.text },
-  sendBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: COR },
+  gifBtn: { borderWidth: 1.8, borderRadius: 7, paddingHorizontal: 4, paddingVertical: 1, minWidth: 32, alignItems: 'center' },
+  gifBtnTexto: { fontSize: 11.5, fontWeight: '900', letterSpacing: 0.5 },
+  sendBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: extra?.envio ?? COR },
   silenciadoTexto: { fontSize: 13, color: C.textMuted, marginLeft: 6, flexShrink: 1 },
   menuFundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
   menu: { backgroundColor: C.sheetBg, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 14, paddingBottom: 34 },

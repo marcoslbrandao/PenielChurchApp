@@ -22,6 +22,9 @@ export type VersiculoDia = {
   en: string;
   es: string;
   fr: string;
+  /** Sigla da tradução em português, quando não é a NVI (ex.: 'ARC' nos
+   *  versículos por data, 01/12/2026). */
+  versao?: string | null;
 };
 
 /** Sigla da versão bíblica usada em cada idioma, exibida ao lado da referência. */
@@ -110,12 +113,24 @@ function offsetReinoUnidoMinutos(agora: Date): number {
  * A conta é idêntica à da função `versiculo_indice_do_dia()` no Postgres —
  * se mexer aqui, mexer lá também, senão app e notificação divergem.
  */
-export function indiceDoDia(total: number): number {
-  if (total <= 0) return 0;
+function diaDoVersiculo(): number {
   const agora = new Date();
   const segundosUK = agora.getTime() / 1000 + offsetReinoUnidoMinutos(agora) * 60;
-  const dia = Math.floor((segundosUK - 5 * 3600) / 86400);
+  return Math.floor((segundosUK - 5 * 3600) / 86400);
+}
+
+export function indiceDoDia(total: number): number {
+  if (total <= 0) return 0;
+  const dia = diaDoVersiculo();
   return ((dia % total) + total) % total;
+}
+
+/**
+ * Data do versículo de hoje ("2026-12-25"), no Reino Unido e virando às 5h.
+ * Mesma conta da função `versiculo_data_do_dia()` no Postgres.
+ */
+export function dataDoVersiculo(): string {
+  return new Date(diaDoVersiculo() * 86400000).toISOString().slice(0, 10);
 }
 
 /**
@@ -128,6 +143,12 @@ export function getVersiculoDoDia(): VersiculoDia {
 }
 
 const CACHE_KEY = '@peniel_versiculos_cache';
+const CACHE_DATADOS_KEY = '@peniel_versiculos_datados_cache';
+
+/** Versículo marcado para um dia certo (tabela `versiculos_datados`, 01/12/2026):
+ *  Natal, gratidão no fim do ano, esperança em janeiro. Tem prioridade sobre
+ *  a rotação; nos dias sem versículo marcado, vale a rotação de sempre. */
+type VersiculoDatado = VersiculoDia & { data: string };
 
 /**
  * Versículo do dia vindo da tabela `versiculos` do Supabase — a mesma fonte
@@ -141,6 +162,7 @@ const CACHE_KEY = '@peniel_versiculos_cache';
  */
 export function useVersiculoDoDia(): VersiculoDia {
   const [lista, setLista] = useState<VersiculoDia[]>(VERSICULOS);
+  const [datados, setDatados] = useState<VersiculoDatado[]>([]);
   const [versiculo, setVersiculo] = useState<VersiculoDia>(() => getVersiculoDoDia());
 
   useEffect(() => {
@@ -156,6 +178,27 @@ export function useVersiculoDoDia(): VersiculoDia {
         // Cache ilegível não é motivo pra ficar sem versículo — segue com a
         // lista embutida e tenta o banco em seguida.
       }
+      try {
+        const cru = await AsyncStorage.getItem(CACHE_DATADOS_KEY);
+        if (cru && !cancelado) {
+          const doCache = JSON.parse(cru) as VersiculoDatado[];
+          if (Array.isArray(doCache)) setDatados(doCache);
+        }
+      } catch {}
+      // Os marcados de ontem até 60 dias à frente: cobre o app que fica dias
+      // aberto (ou sem internet) e a virada da meia-noite às 5h.
+      const ontem = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+      const ate = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+      supabase
+        .from('versiculos_datados')
+        .select('data, ref, pt, en, es, fr, versao')
+        .gte('data', ontem)
+        .lte('data', ate)
+        .then(({ data: marcados, error }) => {
+          if (cancelado || error || !marcados) return;
+          setDatados(marcados as VersiculoDatado[]);
+          AsyncStorage.setItem(CACHE_DATADOS_KEY, JSON.stringify(marcados)).catch(() => {});
+        });
       const { data } = await supabase
         .from('versiculos')
         .select('ref, pt, en, es, fr')
@@ -169,11 +212,17 @@ export function useVersiculoDoDia(): VersiculoDia {
   }, []);
 
   useEffect(() => {
-    const recalcular = () => setVersiculo(lista[indiceDoDia(lista.length)] ?? lista[0]);
+    const recalcular = () => {
+      const hoje = dataDoVersiculo();
+      const marcado = datados.find(d => d.data === hoje);
+      const novo = marcado ?? lista[indiceDoDia(lista.length)] ?? lista[0];
+      // Só troca quando muda de verdade (evita redesenhar a Home a cada minuto).
+      setVersiculo(atual => (atual.ref === novo.ref && atual.pt === novo.pt ? atual : novo));
+    };
     recalcular();
     const timer = setInterval(recalcular, 60000);
     return () => clearInterval(timer);
-  }, [lista]);
+  }, [lista, datados]);
 
   return versiculo;
 }
@@ -204,8 +253,10 @@ export function getTextoVersiculo(v: VersiculoDia, lang: string): string {
 }
 
 /** Sigla da versão bíblica correspondente ao idioma atual do app. */
-export function getVersaoVersiculo(lang: string): string {
-  return VERSAO_POR_IDIOMA[langKeyValida(lang)];
+export function getVersaoVersiculo(lang: string, v?: VersiculoDia): string {
+  const key = langKeyValida(lang);
+  if (key === 'pt' && v?.versao) return v.versao;
+  return VERSAO_POR_IDIOMA[key];
 }
 
 /** Referência bíblica (nome do livro + capítulo:versículo) no idioma atual do app. */

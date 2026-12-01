@@ -1144,7 +1144,7 @@ export default function ProfileScreen() {
         visible={themeModalVisible}
         onClose={() => setThemeModalVisible(false)}
       />
-      <RegrasDoChat visivel={regrasVisivel} cor="#6A55E0" isDark={isDark} somenteLeitura onAceitar={() => setRegrasVisivel(false)} onRecusar={() => setRegrasVisivel(false)} />
+      <RegrasDoChat visivel={regrasVisivel} cor="#008069" isDark={isDark} somenteLeitura onAceitar={() => setRegrasVisivel(false)} onRecusar={() => setRegrasVisivel(false)} />
       <BloqueadosModal visivel={bloqueadosVisivel} isDark={isDark} onFechar={() => setBloqueadosVisivel(false)} />
       <DeleteAccountModal
         visible={deleteAccountVisible}

@@ -603,7 +603,7 @@ export default function BibleScreen() {
   // Versículo do dia no idioma atual do app (Perfil > Idioma).
   const versiculoTexto = getTextoVersiculo(VERSICULO_DIA_RAW, i18n.language);
   const versiculoRef = getReferenciaVersiculo(VERSICULO_DIA_RAW, i18n.language);
-  const versiculoVersaoIdioma = getVersaoVersiculo(i18n.language);
+  const versiculoVersaoIdioma = getVersaoVersiculo(i18n.language, VERSICULO_DIA_RAW);
 
   const partilharVersiculo = async () => {
     await Share.share({

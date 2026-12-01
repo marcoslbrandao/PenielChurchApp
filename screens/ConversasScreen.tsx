@@ -28,7 +28,8 @@ import { useAcesso } from '../lib/acesso';
 import { useTheme, type ThemeColors } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import ChatGeralModal from '../components/ChatGeralModal';
-import { fontePrivada, COR_PRIVADA, COR_IGREJA, BUCKET_PRIVADO } from '../lib/chatFonte';
+import { fontePrivada, fonteGrupoConversa, COR_PRIVADA, COR_IGREJA, COR_GRUPO_CONVERSA, BUCKET_PRIVADO } from '../lib/chatFonte';
+import { NovoGrupoModal, DadosDoGrupoModal } from '../components/GrupoConversa';
 import { urlDaMidia } from '../lib/chatGeral';
 import {
   minhasConversas, membrosParaConversa, abrirConversa, minhaSituacao, definirMinhaDataNascimento,
@@ -43,7 +44,11 @@ function topoDoModal(insetTop: number) {
   return Platform.OS === 'ios' ? 16 : insetTop + 12;
 }
 
-type Aberta = { conversa_id: string; nome: string; protegida: boolean };
+type Aberta = { conversa_id: string; nome: string; protegida: boolean; grupo?: boolean; membros?: number };
+
+const abertaDe = (c: ConversaResumo): Aberta => ({
+  conversa_id: c.conversa_id, nome: c.outro_nome, protegida: c.protegida, grupo: !!c.grupo, membros: c.membros ?? 0,
+});
 
 function iniciais(nome: string) {
   const p = nome.trim().split(/\s+/);
@@ -132,6 +137,9 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
   const [supMotivo, setSupMotivo] = useState('');
   const [supMsgs, setSupMsgs] = useState<MensagemSupervisao[] | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  // Grupos de conversa (01/12/2026).
+  const [novoGrupoVisivel, setNovoGrupoVisivel] = useState(false);
+  const [dadosGrupoVisivel, setDadosGrupoVisivel] = useState(false);
 
   // Quem eu ia abrir antes de pedir a data de nascimento.
   const pendente = useRef<{ id: string; nome: string } | null>(null);
@@ -152,6 +160,8 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
     const canal = supabase
       .channel('conversas_lista')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversa_mensagens' }, () => { carregar(); })
+      // Alguém me pôs num grupo (01/12/2026).
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'conversa_membros' }, () => { carregar(); })
       .subscribe();
     return () => { supabase.removeChannel(canal); };
   }, [carregar]);
@@ -193,7 +203,7 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
       (async () => {
         const l = lista.some(c => c.conversa_id === id) ? lista : await carregar();
         const c = l.find(x => x.conversa_id === id);
-        if (c) setAberta({ conversa_id: c.conversa_id, nome: c.outro_nome, protegida: c.protegida });
+        if (c) setAberta(abertaDe(c));
       })();
     }
   }, [route?.params?.abrirCom, route?.params?.abrir, route?.params?.em, carregandoPapel, ehMembro]);
@@ -297,7 +307,9 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
         : c.ultima_tipo === 'video' ? `🎬 ${t('conversas.video')}`
           : c.ultima_tipo === 'arquivo' ? `📎 ${t('conversas.arquivo')}`
             : (c.ultima_texto ?? '').replace(/\*/g, '');
-    return c.ultima_minha ? `${t('conversas.voce')}: ${corpo}` : corpo;
+    if (c.ultima_minha) return `${t('conversas.voce')}: ${corpo}`;
+    // No grupo, quem mandou (como no WhatsApp).
+    return c.grupo && c.ultima_autor ? `${c.ultima_autor.split(' ')[0]}: ${corpo}` : corpo;
   };
 
   // ── Render ────────────────────────────────────────────────────────────────
@@ -377,8 +389,14 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
             </View>
           )}
           renderItem={({ item: c }) => (
-            <TouchableOpacity style={s.linha} onPress={() => setAberta({ conversa_id: c.conversa_id, nome: c.outro_nome, protegida: c.protegida })}>
-              <Avatar nome={c.outro_nome} foto={c.outro_foto} cor={COR_PRIVADA} />
+            <TouchableOpacity style={s.linha} onPress={() => setAberta(abertaDe(c))}>
+              {c.grupo ? (
+                <View style={[s.avatarIcone, { backgroundColor: COR_GRUPO_CONVERSA }]}>
+                  <Ionicons name="people" size={22} color="#fff" />
+                </View>
+              ) : (
+                <Avatar nome={c.outro_nome} foto={c.outro_foto} cor={COR_PRIVADA} />
+              )}
               <View style={s.linhaMeio}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={[s.nome, { flexShrink: 1 }]} numberOfLines={1}>{c.outro_nome}</Text>
@@ -403,10 +421,36 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
           visible
           userId={user.id}
           ehAdmin={false}
-          fonte={fontePrivada(t, aberta.conversa_id, aberta.nome, aberta.protegida)}
-          onClose={() => { setAberta(null); carregar(); }}
-        />
+          fonte={aberta.grupo
+            ? fonteGrupoConversa(t, aberta.conversa_id, aberta.nome, aberta.membros ?? 0)
+            : fontePrivada(t, aberta.conversa_id, aberta.nome, aberta.protegida)}
+          onClose={() => { setDadosGrupoVisivel(false); setAberta(null); carregar(); }}
+          onCabecalho={aberta.grupo ? () => setDadosGrupoVisivel(true) : undefined}
+        >
+          {aberta.grupo && (
+            <DadosDoGrupoModal
+              visivel={dadosGrupoVisivel}
+              conversaId={aberta.conversa_id}
+              nome={aberta.nome}
+              userId={user.id}
+              onFechar={() => setDadosGrupoVisivel(false)}
+              onMudou={(nome, membros) => setAberta(a => (a ? { ...a, nome, membros } : a))}
+              onSaiu={() => { setDadosGrupoVisivel(false); setTimeout(() => { setAberta(null); carregar(); }, 350); }}
+            />
+          )}
+        </ChatGeralModal>
       )}
+
+      {/* ── Novo grupo (01/12/2026) ─────────────────────────────────────── */}
+      <NovoGrupoModal
+        visivel={novoGrupoVisivel}
+        onFechar={() => setNovoGrupoVisivel(false)}
+        onCriado={(id, nome, membros) => {
+          setNovoGrupoVisivel(false);
+          carregar();
+          setTimeout(() => setAberta({ conversa_id: id, nome, protegida: false, grupo: true, membros }), 350);
+        }}
+      />
 
       {/* ── Nova conversa ───────────────────────────────────────────────── */}
       <Modal visible={novaVisivel} animationType="slide" onRequestClose={() => setNovaVisivel(false)}>
@@ -431,6 +475,20 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
               data={membros}
               keyExtractor={m => m.user_id}
               keyboardShouldPersistTaps="handled"
+              ListHeaderComponent={(
+                <TouchableOpacity
+                  style={s.linha}
+                  onPress={() => { setNovaVisivel(false); setTimeout(() => setNovoGrupoVisivel(true), 350); }}
+                >
+                  <View style={[s.avatarIcone, { width: 40, height: 40, borderRadius: 20, backgroundColor: COR_GRUPO_CONVERSA }]}>
+                    <Ionicons name="people" size={20} color="#fff" />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={s.nome}>{t('grupoConversa.novo')}</Text>
+                    <Text style={s.previa} numberOfLines={1}>{t('grupoConversa.novoSub')}</Text>
+                  </View>
+                </TouchableOpacity>
+              )}
               ListEmptyComponent={<Text style={[s.vazioTexto, { marginTop: 30 }]}>{t('conversas.nenhumMembro')}</Text>}
               renderItem={({ item: m }) => (
                 <TouchableOpacity style={s.linha} disabled={ocupado} onPress={() => iniciarCom(m.user_id, m.nome)}>

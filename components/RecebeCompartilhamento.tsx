@@ -18,6 +18,8 @@ import { baixarImagemDoLink } from '../lib/imagemDoLink';
 import ChatGeralModal from './ChatGeralModal';
 import { useFolgaDoTeclado } from '../lib/folgaDoTeclado';
 import { chatAberto } from '../lib/chatAberto';
+import { minhasConversas } from '../lib/conversas';
+import { fontePrivada, fonteGrupoConversa, COR_PRIVADA, COR_GRUPO_CONVERSA, type FonteChat } from '../lib/chatFonte';
 
 // ─── "Compartilhar → Peniel" (13/10/2026; destino escolhido desde 14/10) ─────
 // No app da RTM (ou em Arquivos, Fotos, Safari, WhatsApp...), o membro toca em
@@ -34,7 +36,9 @@ import { chatAberto } from '../lib/chatAberto';
 // Por baixo é o `expo-share-intent` (NATIVO, binário 1.5.0+): o App.tsx só
 // carrega este arquivo quando o módulo existe no binário.
 
-type Destino = { id: string; nome: string; icone: keyof typeof Ionicons.glyphMap; cor: string };
+// `fonte`: grupos de conversa e conversas privadas (03/12/2026) — abrem o
+// próprio chat com o conteúdo pronto para enviar, como o Chat da Igreja.
+type Destino = { id: string; nome: string; icone: keyof typeof Ionicons.glyphMap; cor: string; fonte?: FonteChat };
 
 const GRUPOS_DO_CHAT: { id: string; chave: string; padrao: string; icone: keyof typeof Ionicons.glyphMap; cor: string }[] = [
   { id: 'mulheres', chave: 'grupos.mulheresNome', padrao: 'Grupo de Mulheres', icone: 'flower-outline', cor: '#C2185B' },
@@ -66,6 +70,8 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
   // Chat da Igreja: o conteúdo segue para o ChatGeralModal.
   const [chatIgrejaAberto, setChatIgrejaAberto] = useState(false);
   const [paraChatIgreja, setParaChatIgreja] = useState<Compartilhado | null>(null);
+  // Chat que abre com o conteúdo: undefined = Chat da Igreja.
+  const [fonteDoChat, setFonteDoChat] = useState<FonteChat | undefined>(undefined);
   // Baixando a imagem de um link compartilhado (ex.: app da RTM).
   const [baixandoImagem, setBaixandoImagem] = useState(false);
 
@@ -166,10 +172,11 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
 
   const carregarDestinos = async (uid: string, novo: Compartilhado) => {
     setDestinos(null);
-    const [{ data: perfil }, { data: liderados }, { data: grupos }] = await Promise.all([
+    const [{ data: perfil }, { data: liderados }, { data: grupos }, conversas] = await Promise.all([
       supabase.from('profiles').select('role, full_name, banda_acesso').eq('id', uid).single(),
       supabase.from('group_leaders').select('grupo').eq('profile_id', uid),
       supabase.rpc('meus_grupos'),
+      minhasConversas().catch(() => []),
     ]);
     const admin = (perfil as any)?.role === 'admin' || ehAdmin;
     setMeuNome((perfil as any)?.full_name || 'Membro');
@@ -178,6 +185,15 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
       ...(((liderados ?? []) as { grupo: string }[]).map(l => l.grupo)),
     ]);
     const lista: Destino[] = [{ id: 'igreja', nome: t('chatGeral.titulo'), icone: 'chatbubbles', cor: COR_IGREJA }];
+    // Grupos de conversa que a pessoa criou ou em que está, e as conversas
+    // privadas (03/12/2026: "o grupo de teste que eu criei não aparecia").
+    for (const c of conversas) {
+      lista.push(c.grupo
+        ? { id: `privada:${c.conversa_id}`, nome: c.outro_nome, icone: 'people', cor: COR_GRUPO_CONVERSA,
+            fonte: fonteGrupoConversa(t, c.conversa_id, c.outro_nome, c.membros ?? 0) }
+        : { id: `privada:${c.conversa_id}`, nome: c.outro_nome, icone: 'person', cor: COR_PRIVADA,
+            fonte: fontePrivada(t, c.conversa_id, c.outro_nome, c.protegida, c.outro_id) });
+    }
     for (const g of GRUPOS_DO_CHAT) {
       if (admin || meus.has(g.id)) lista.push({ id: g.id, nome: t(g.chave, g.padrao), icone: g.icone, cor: g.cor });
     }
@@ -191,7 +207,8 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
 
   const fecharFolha = () => { setDestinos(null); setEscolhido(null); setConteudo(null); setLegenda(''); };
 
-  const irParaChatIgreja = (c: Compartilhado | null) => {
+  const irParaChatIgreja = (c: Compartilhado | null, fonte?: FonteChat) => {
+    setFonteDoChat(fonte);
     setParaChatIgreja(c);
     setChatIgrejaAberto(true);
     setDestinos(null);
@@ -199,6 +216,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
   };
   const escolher = (d: Destino) => {
     if (d.id === 'igreja') { irParaChatIgreja(conteudo); return; }
+    if (d.fonte) { irParaChatIgreja(conteudo, d.fonte); return; }
     // Link/texto vira a própria mensagem (ou a legenda da imagem baixada).
     setLegenda(conteudo?.texto ?? '');
     setEscolhido(d);
@@ -325,6 +343,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
 
       <ChatGeralModal
         visible={chatIgrejaAberto}
+        fonte={fonteDoChat}
         userId={user.id}
         ehAdmin={ehAdmin}
         onClose={() => { setChatIgrejaAberto(false); setParaChatIgreja(null); setConteudo(null); }}

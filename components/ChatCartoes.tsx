@@ -131,7 +131,7 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
     ];
     const total = n('vou') + n('talvez') + n('nao');
     return (
-      <Pressable onLongPress={onLongPress} delayLongPress={300} style={{ minWidth: 240, gap: 7, paddingVertical: 2 }}>
+      <Pressable onLongPress={onLongPress} delayLongPress={300} style={{ width: 260, gap: 7, paddingVertical: 2 }}>
         {rotulo(t('cartoes.evento').toUpperCase(), 'calendar', COR_EVENTO)}
         <Text style={{ color: corTexto, fontSize: 16, fontWeight: '800' }}>{d.titulo}</Text>
         {(!!d.data || !!d.hora) && (
@@ -146,7 +146,9 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
             <Text style={{ color: corTexto, fontSize: 13.5, flexShrink: 1 }}>{d.local}</Text>
           </View>
         )}
-        <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
+        {/* Um botão por linha, largura toda (03/12/2026): lado a lado os três
+            ficavam espremidos e "Talvez" encostava em "Não vou". */}
+        <View style={{ gap: 6, marginTop: 4 }}>
           {opcoes.map(o => {
             const minha = c.minha === o.r;
             return (
@@ -154,9 +156,9 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
                 style={[st.botaoEvento, { borderColor: minha ? COR_EVENTO : corTrilho, backgroundColor: minha ? COR_EVENTO : 'transparent' }]}>
                 {/* Cor fixa (laranja + branco), não a do chat: na minha bolha de grupo a
                     cor do chat é branca e o botão marcado sumia (branco no branco). */}
-                <Ionicons name={o.icone as any} size={15} color={minha ? '#fff' : corTexto} />
-                <Text style={{ color: minha ? '#fff' : corTexto, fontSize: 12.5, fontWeight: '700' }} numberOfLines={1}>{o.txt}</Text>
-                <Text style={{ color: minha ? '#fff' : corSuave, fontSize: 12, fontWeight: '700' }}>{n(o.r)}</Text>
+                <Ionicons name={o.icone as any} size={19} color={minha ? '#fff' : corTexto} />
+                <Text style={{ flex: 1, color: minha ? '#fff' : corTexto, fontSize: 14.5, fontWeight: '700' }} numberOfLines={1}>{o.txt}</Text>
+                <Text style={{ color: minha ? '#fff' : corSuave, fontSize: 14, fontWeight: '800' }}>{n(o.r)}</Text>
               </TouchableOpacity>
             );
           })}
@@ -621,7 +623,7 @@ export function FavoritasModal({ visivel, chave, cor, C, onFechar, onIrPara, onR
 
 const st = StyleSheet.create({
   botaoCheio: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderRadius: 22, paddingVertical: 9, paddingHorizontal: 14 },
-  botaoEvento: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, borderWidth: 1.5, borderRadius: 18, paddingVertical: 7, paddingHorizontal: 4 },
+  botaoEvento: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 14, paddingVertical: 9, paddingHorizontal: 14 },
   linhaInfo: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   avatar: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   avatarPeq: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },

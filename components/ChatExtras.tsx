@@ -11,7 +11,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, Switch, ScrollView, Pressable,
-  Animated, PanResponder, ActivityIndicator, FlatList, Alert, Platform, KeyboardAvoidingView,
+  Animated, PanResponder, ActivityIndicator, FlatList, Alert, Platform, KeyboardAvoidingView, Vibration,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -26,31 +26,51 @@ type Cores = { text: string; textMuted: string; sheetBg: string; chipBg: string;
 export function ArrastarParaResponder({ children, onResponder, cor, ativo = true, paraEsquerda = false }: {
   children: React.ReactNode; onResponder: () => void; cor: string; ativo?: boolean; paraEsquerda?: boolean;
 }) {
+  // Mais fácil (03/12/2026, "está difícil de arrastar"):
+  // • começa com um arrasto curto e não tão reto (antes: 12 px e o dobro do vertical);
+  // • a lista não rouba o gesto no meio (antes, um tremido vertical cancelava);
+  // • responde ASSIM que passa do ponto (35 px), sem esperar soltar, com um toque leve no Android;
+  // • a função de responder fica numa ref: a tela redesenha o tempo todo (digitando…,
+  //   online) e recriar o gesto no meio do arrasto o perdia.
   const x = useRef(new Animated.Value(0)).current;
   const disparou = useRef(false);
-  const LIMITE = 60;
+  const responderRef = useRef(onResponder);
+  responderRef.current = onResponder;
+  const ativoRef = useRef(ativo);
+  ativoRef.current = ativo;
+  const LIMITE = 35;
   const sinal = paraEsquerda ? -1 : 1;
-  const pan = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => ativo && sinal * g.dx > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
-    onPanResponderGrant: () => { disparou.current = false; },
-    onPanResponderMove: (_e, g) => {
-      const d = Math.max(0, Math.min(90, sinal * g.dx));
-      x.setValue(sinal * d);
-      if (d > LIMITE && !disparou.current) disparou.current = true;
-    },
-    onPanResponderRelease: () => {
-      if (disparou.current) onResponder();
-      Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
-    },
-    onPanResponderTerminate: () => {
-      Animated.spring(x, { toValue: 0, useNativeDriver: true }).start();
-    },
-  }), [ativo, onResponder, sinal]);
+  const pan = useMemo(() => {
+    const quer = (_e: unknown, g: { dx: number; dy: number }) =>
+      ativoRef.current && sinal * g.dx > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2;
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: quer,
+      onMoveShouldSetPanResponderCapture: quer,
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
+      onPanResponderGrant: () => { disparou.current = false; },
+      onPanResponderMove: (_e, g) => {
+        const d = Math.max(0, Math.min(80, sinal * g.dx));
+        x.setValue(sinal * d);
+        if (d > LIMITE && !disparou.current) {
+          disparou.current = true;
+          if (Platform.OS === 'android') Vibration.vibrate(12);
+          responderRef.current();
+        }
+      },
+      onPanResponderRelease: () => {
+        Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start();
+      },
+      onPanResponderTerminate: () => {
+        Animated.spring(x, { toValue: 0, useNativeDriver: true }).start();
+      },
+    });
+  }, [sinal, x]);
   const opacidade = x.interpolate({ inputRange: paraEsquerda ? [-LIMITE, 0] : [0, LIMITE], outputRange: paraEsquerda ? [1, 0] : [0, 1], extrapolate: 'clamp' });
   return (
     <View>
       <Animated.View style={[st.iconeResponder, paraEsquerda ? { right: 8 } : { left: 8 }, { opacity: opacidade }]}>
-        <Ionicons name="arrow-undo" size={18} color={cor} />
+        <Ionicons name="arrow-undo" size={20} color={cor} />
       </Animated.View>
       <Animated.View style={{ transform: [{ translateX: x }] }} {...pan.panHandlers}>
         {children}

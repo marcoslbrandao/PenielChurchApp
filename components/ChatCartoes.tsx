@@ -151,8 +151,10 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
             const minha = c.minha === o.r;
             return (
               <TouchableOpacity key={o.r} onPress={() => responder(o.r)} onLongPress={onLongPress} activeOpacity={0.8}
-                style={[st.botaoEvento, { borderColor: minha ? cor : corTrilho, backgroundColor: minha ? cor : 'transparent' }]}>
-                <Ionicons name={o.icone as any} size={15} color={minha ? '#fff' : cor} />
+                style={[st.botaoEvento, { borderColor: minha ? COR_EVENTO : corTrilho, backgroundColor: minha ? COR_EVENTO : 'transparent' }]}>
+                {/* Cor fixa (laranja + branco), não a do chat: na minha bolha de grupo a
+                    cor do chat é branca e o botão marcado sumia (branco no branco). */}
+                <Ionicons name={o.icone as any} size={15} color={minha ? '#fff' : corTexto} />
                 <Text style={{ color: minha ? '#fff' : corTexto, fontSize: 12.5, fontWeight: '700' }} numberOfLines={1}>{o.txt}</Text>
                 <Text style={{ color: minha ? '#fff' : corSuave, fontSize: 12, fontWeight: '700' }}>{n(o.r)}</Text>
               </TouchableOpacity>

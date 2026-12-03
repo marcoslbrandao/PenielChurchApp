@@ -1316,9 +1316,9 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
 
         {/* ── Acesso rápido ─────────────────────────────────────────────────── */}
         <Text style={styles.secaoTitulo}>{t('home.acessoRapido')}</Text>
-        {/* Cada atalho com a sua cor da paleta do app, e a Oferta em destaque
-            (cartão tingido, coração cheio): ela se perdia no meio dos outros
-            três, todos lilás. */}
+        {/* Cada atalho com a sua cor da paleta do app. A Oferta tem o mesmo
+            cartão e texto dos outros (03/12/2026); o destaque fica só no ícone:
+            bolinha cheia com o coração branco, um pouco maior. */}
         <View style={styles.quickGrid}>
           {([
             { key: 'biblia', icone: 'book', cor: '#7C4DFF', label: t('home.quickBiblia'), onPress: () => navigation?.navigate('Biblia') },
@@ -1333,18 +1333,18 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
             return (
               <TouchableOpacity
                 key={a.key}
-                style={[styles.quickBtn, destaque && { backgroundColor: a.cor + (isDark ? '26' : '12'), borderColor: a.cor + '66', borderWidth: 1 }]}
+                style={styles.quickBtn}
                 onPress={a.onPress}
                 activeOpacity={0.8}
               >
                 <View style={[styles.quickIcone, { backgroundColor: destaque ? a.cor : a.cor + (isDark ? '33' : '1A') }]}>
                   <Ionicons
                     name={(destaque ? a.icone : `${a.icone}-outline`) as any}
-                    size={19}
+                    size={destaque ? 24 : 19}
                     color={destaque ? '#fff' : a.cor}
                   />
                 </View>
-                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.quickTexto, { color: destaque ? a.cor : C.textPrimary }, destaque && { fontWeight: '700' }]}>{a.label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.quickTexto, { color: C.textPrimary }]}>{a.label}</Text>
               </TouchableOpacity>
             );
           })}

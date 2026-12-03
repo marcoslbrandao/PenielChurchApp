@@ -1751,7 +1751,27 @@
     "tituloBanda": "Chat de la Banda",
     "subtituloBanda": "Solo el equipo de la Banda · se borran en 15 días",
     "colarImagem": "Pegar imagen copiada",
-    "colarErro": "No se pudo pegar la imagen. Cópiala de nuevo e inténtalo otra vez."
+    "colarErro": "No se pudo pegar la imagen. Cópiala de nuevo e inténtalo otra vez.",
+    "editar": "Editar",
+    "editarPrazo": "Solo se puede editar hasta 15 minutos después de enviar.",
+    "editada": "editado",
+    "editando": "Editando mensaje",
+    "copiar": "Copiar",
+    "fixar": "Fijar arriba",
+    "desafixar": "Dejar de fijar",
+    "fixada": "Mensaje fijado",
+    "mensagemAntiga": "Ese mensaje es antiguo y ya no está cargado aquí.",
+    "buscarNaConversa": "Buscar en la conversación…",
+    "buscaVazia": "No se encontró nada.",
+    "buscaDica": "Escribe para buscar en los mensajes.",
+    "digitando": "escribiendo…",
+    "digitandoNomes": "{{nomes}} escribiendo…",
+    "online": "en línea",
+    "voltarAvisar": "Volver a recibir notificaciones",
+    "silenciar8h": "8 horas",
+    "silenciar1sem": "1 semana",
+    "silenciarSempre": "Siempre",
+    "silenciarConversa": "Silenciar conversación"
   },
   "compartilhar": {
     "enviarPara": "Enviar a",
@@ -2419,6 +2439,33 @@
     "apagarTexto": "¿Borrar \"{{nome}}\" con todos los mensajes, fotos y audios, para todos? No se puede deshacer.",
     "erroPoucos": "Elige al menos 2 personas. Para hablar con una sola, usa la conversación privada.",
     "erroNome": "Ponle un nombre al grupo.",
-    "erroDois": "Este grupo se quedó con solo dos personas. Para seguir, usa la conversación privada o añade a alguien más."
+    "erroDois": "Este grupo se quedó con solo dos personas. Para seguir, usa la conversación privada o añade a alguien más.",
+    "soAdmins": "Solo los admins envían mensajes",
+    "soAdminsSub": "Bueno para grupos de avisos: los demás solo leen y reaccionan",
+    "soAdminsAviso": "Solo los admins pueden enviar mensajes en este grupo.",
+    "admin": "Admin",
+    "tornarAdmin": "Hacer admin",
+    "tirarAdmin": "Quitar de admin",
+    "descricaoPlaceholder": "Descripción del grupo",
+    "adicionarDescricao": "+ Añadir descripción"
+  },
+  "enquete": {
+    "titulo": "Encuesta",
+    "criar": "Crear encuesta",
+    "pergunta": "Pregunta",
+    "perguntaPlaceholder": "Ej.: ¿Qué día es mejor?",
+    "opcoes": "Opciones",
+    "opcaoN": "Opción {{n}}",
+    "permitirVarias": "Permitir varias respuestas",
+    "variasRespostas": "Elige una o más",
+    "umaResposta": "Elige una",
+    "nenhumVoto": "Nadie ha votado aún",
+    "verVotos": "Ver votos ({{n}})",
+    "erroOpcoes": "La encuesta necesita al menos 2 opciones."
+  },
+  "encaminhar": {
+    "titulo": "Reenviar",
+    "buscar": "Buscar chat…",
+    "enviado": "Enviado a {{destino}}."
   }
 }

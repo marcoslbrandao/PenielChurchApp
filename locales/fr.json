@@ -1751,7 +1751,27 @@
     "tituloBanda": "Chat du groupe de louange",
     "subtituloBanda": "Équipe de louange uniquement · effacés après 15 jours",
     "colarImagem": "Coller l'image copiée",
-    "colarErro": "Impossible de coller l'image. Copiez-la à nouveau et réessayez."
+    "colarErro": "Impossible de coller l'image. Copiez-la à nouveau et réessayez.",
+    "editar": "Modifier",
+    "editarPrazo": "On ne peut modifier un message que dans les 15 minutes après l’envoi.",
+    "editada": "modifié",
+    "editando": "Modification du message",
+    "copiar": "Copier",
+    "fixar": "Épingler en haut",
+    "desafixar": "Désépingler",
+    "fixada": "Message épinglé",
+    "mensagemAntiga": "Ce message est ancien et n’est plus chargé ici.",
+    "buscarNaConversa": "Rechercher dans la conversation…",
+    "buscaVazia": "Aucun résultat.",
+    "buscaDica": "Tapez pour rechercher dans les messages.",
+    "digitando": "écrit…",
+    "digitandoNomes": "{{nomes}} écrit…",
+    "online": "en ligne",
+    "voltarAvisar": "Réactiver les notifications",
+    "silenciar8h": "8 heures",
+    "silenciar1sem": "1 semaine",
+    "silenciarSempre": "Toujours",
+    "silenciarConversa": "Mettre en sourdine"
   },
   "compartilhar": {
     "enviarPara": "Envoyer à",
@@ -2419,6 +2439,33 @@
     "apagarTexto": "Supprimer « {{nome}} » avec tous les messages, photos et audios, pour tout le monde ? Impossible à annuler.",
     "erroPoucos": "Choisissez au moins 2 personnes. Pour parler à une seule, utilisez la conversation privée.",
     "erroNome": "Donnez un nom au groupe.",
-    "erroDois": "Ce groupe ne compte plus que deux personnes. Pour continuer, utilisez la conversation privée ou ajoutez quelqu’un."
+    "erroDois": "Ce groupe ne compte plus que deux personnes. Pour continuer, utilisez la conversation privée ou ajoutez quelqu’un.",
+    "soAdmins": "Seuls les admins envoient des messages",
+    "soAdminsSub": "Idéal pour un groupe d’annonces : les autres lisent et réagissent",
+    "soAdminsAviso": "Seuls les admins peuvent envoyer des messages dans ce groupe.",
+    "admin": "Admin",
+    "tornarAdmin": "Nommer admin",
+    "tirarAdmin": "Retirer des admins",
+    "descricaoPlaceholder": "Description du groupe",
+    "adicionarDescricao": "+ Ajouter une description"
+  },
+  "enquete": {
+    "titulo": "Sondage",
+    "criar": "Créer un sondage",
+    "pergunta": "Question",
+    "perguntaPlaceholder": "Ex. : Quel jour convient le mieux ?",
+    "opcoes": "Options",
+    "opcaoN": "Option {{n}}",
+    "permitirVarias": "Autoriser plusieurs réponses",
+    "variasRespostas": "Choisissez une ou plusieurs",
+    "umaResposta": "Choisissez-en une",
+    "nenhumVoto": "Aucun vote pour l’instant",
+    "verVotos": "Voir les votes ({{n}})",
+    "erroOpcoes": "Le sondage doit avoir au moins 2 options."
+  },
+  "encaminhar": {
+    "titulo": "Transférer",
+    "buscar": "Rechercher une conversation…",
+    "enviado": "Envoyé à {{destino}}."
   }
 }

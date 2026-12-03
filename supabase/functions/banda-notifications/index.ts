@@ -211,7 +211,18 @@ Deno.serve(async (req) => {
       .rpc('banda_tokens_para_push', { p_excluir: excluir });
     if (erroTokens) throw erroTokens;
 
-    const lista = ((tokens ?? []) as { token: string }[]).map(t => t.token);
+    let lista = ((tokens ?? []) as { token: string }[]).map(t => t.token);
+    // Chat da Banda silenciado por alguém (01/12/2026): os aparelhos dessa
+    // pessoa ficam de fora. Culto e ensaio continuam chegando para todos.
+    if (tipo === 'chat') {
+      const { data: mudos } = await supabase.rpc('usuarios_mudos', { p_chave: 'banda' });
+      const ids = ((mudos ?? []) as string[]).map(String);
+      if (ids.length > 0) {
+        const { data: tks } = await supabase.from('push_tokens').select('token').in('user_id', ids);
+        const fora = new Set(((tks ?? []) as { token: string }[]).map(t => t.token));
+        lista = lista.filter(tk => !fora.has(tk));
+      }
+    }
     if (lista.length === 0) {
       return ok({ message: 'nenhum token da banda' });
     }

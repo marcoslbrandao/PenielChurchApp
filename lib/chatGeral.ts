@@ -40,6 +40,10 @@ export type MensagemGeral = {
   midia_mime?: string | null;
   resposta_a: string | null;
   created_at: string;
+  /** Recursos do WhatsApp (01/12/2026): editada, @menções e enquete. */
+  editada_em?: string | null;
+  mencoes?: string[] | null;
+  enquete_id?: string | null;
 };
 
 export type Reacao = { mensagem_id: string; user_id: string; emoji: string };

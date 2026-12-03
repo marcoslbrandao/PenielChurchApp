@@ -44,6 +44,14 @@ import { BUCKET_CHAT_GERAL } from '../lib/chatGeral';
 import { type FonteChat, fonteIgreja, chaveDaFonte, deLinha, paraLinha, marcarLido, infoDaMensagem, type LinhaInfo } from '../lib/chatFonte';
 import { erroDaConversa } from '../lib/conversas';
 import { NavigationContext } from '@react-navigation/native';
+import {
+  aindaPodeEditar, editarMensagem, lerFixada, fixarMensagem, possoModerar, criarEnquete,
+  participantesDoChat, buscaDeMencao, inserirMencao, mencoesNoTexto, estaSilenciado, silenciar,
+  leituraDosOutros, type Fixada, type Participante,
+} from '../lib/chatRecursos';
+import { encaminhar } from '../lib/encaminhar';
+import { useDigitando, useEstaOnline } from '../lib/presenca';
+import { ArrastarParaResponder, EnqueteCartao, CriarEnqueteModal, EncaminharModal, AnexarFolha, type OpcaoAnexo } from './ChatExtras';
 
 // ─── Chat da Igreja ──────────────────────────────────────────────────────────
 // O chat geral dos membros, aberto pelo card da Home. Funciona como o WhatsApp:
@@ -192,6 +200,33 @@ export default function ChatGeralModal({
   const podeGravar = useMemo(() => binarioPodeGravarAudio(), []);
   const podeAnexarArquivo = useMemo(() => binarioTemSeletorDeArquivos(), []);
   const inputRef = useRef<TextInput>(null);
+  const listaRef = useRef<FlatList<Linha>>(null);
+
+  // ── Recursos do WhatsApp (01/12/2026) ─────────────────────────────────────
+  const chave = chaveDaFonte(fonte);
+  const [fixada, setFixada] = useState<Fixada | null>(null);
+  const [moderaChat, setModeraChat] = useState(false);
+  const [mudo, setMudo] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+  const [termo, setTermo] = useState('');
+  const [editando, setEditando] = useState<MensagemGeral | null>(null);
+  const [encaminhando, setEncaminhando] = useState<MensagemGeral | null>(null);
+  const [anexarAberto, setAnexarAberto] = useState(false);
+  const [silenciarAberto, setSilenciarAberto] = useState(false);
+  const [enqueteAberta, setEnqueteAberta] = useState(false);
+  const [participantes, setParticipantes] = useState<Participante[]>([]);
+  const mencionados = useRef(new Map<string, string>());
+  const [lidoAte, setLidoAte] = useState<string | null>(null);
+  const [nomeDoPerfil, setNomeDoPerfil] = useState('');
+  useEffect(() => {
+    if (autorNome || !userId) return;
+    supabase.from('profiles').select('full_name').eq('id', userId).maybeSingle()
+      .then(({ data }) => setNomeDoPerfil(((data as { full_name?: string } | null)?.full_name ?? '').trim()));
+  }, [autorNome, userId]);
+  const meuNome = autorNome || nomeDoPerfil;
+  const { digitando, avisarDigitando, pararDeDigitar } = useDigitando(chave, userId, meuNome, visible);
+  const outroOnline = useEstaOnline(fonte.tipo === 'privada' && !fonte.grupoConversa ? fonte.outro : null);
+  const comTiques = fonte.tipo === 'privada';
 
   const euSilenciado = silenciados.has(userId);
   // Moderação (17/10/2026, diretriz 1.2 da Apple): Denunciar e Bloquear
@@ -210,6 +245,7 @@ export default function ChatGeralModal({
   // Arquivo recebido pelo menu Compartilhar, esperando o toque em Enviar.
   const [pendente, setPendente] = useState<Compartilhado['arquivo'] | null>(null);
   const mostrarMic = podeGravar && !pendente && (gravando || !texto.trim());
+  // (com edição em andamento o botão é o ✓ — ver `editando` mais abaixo)
   // Negrito (18/10/2026): selecionar um trecho mostra o botão "B Negrito".
   const [selecao, setSelecao] = useState({ start: 0, end: 0 });
   const temSelecao = selecao.end !== selecao.start;
@@ -320,7 +356,26 @@ export default function ChatGeralModal({
     await preCarregarUrls(fotos.slice(-60), fonte.bucket).catch(() => {});
     setLoading(false);
     marcarLido(fonte);
-  }, [ehAdmin, fonte]);
+    // Fixada, quem modera, silêncio e o "lido" dos tiques (01/12/2026).
+    const k = chaveDaFonte(fonte);
+    lerFixada(k).then(setFixada);
+    possoModerar(k).then(setModeraChat);
+    estaSilenciado(k, userId).then(setMudo);
+    if (fonte.conversa) leituraDosOutros(fonte.conversa).then(setLidoAte);
+  }, [ehAdmin, fonte, userId]);
+
+  // Tiques ✓✓: confere de tempos em tempos se o outro (ou todos) já leram.
+  useEffect(() => {
+    if (!visible || !fonte.conversa) return;
+    const id = setInterval(() => { leituraDosOutros(fonte.conversa!).then(setLidoAte); }, 8000);
+    return () => clearInterval(id);
+  }, [visible, fonte.conversa]);
+
+  // Lista do "@" (quem enxerga este chat).
+  useEffect(() => {
+    if (!visible) return;
+    participantesDoChat(chave).then(setParticipantes);
+  }, [visible, chave]);
 
   useEffect(() => {
     if (!visible) return;
@@ -342,6 +397,15 @@ export default function ChatGeralModal({
         setMensagens(prev => prev.filter(m => m.id !== id));
         setReacoes(prev => prev.filter(r => r.mensagem_id !== id));
       })
+      // Mensagem editada (01/12/2026).
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: fonte.tabela, ...filtro }, (payload) => {
+        const nova = deLinha(fonte, payload.new);
+        setMensagens(prev => prev.map(m => (m.id === nova.id ? nova : m)));
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_fixadas', filter: `chave=eq.${chaveDaFonte(fonte)}` }, (payload) => {
+        if (payload.eventType === 'DELETE') setFixada(null);
+        else setFixada(payload.new as Fixada);
+      })
       .on('postgres_changes', { event: '*', schema: 'public', table: fonte.tabelaReacoes }, (payload) => {
         if (payload.eventType === 'DELETE') {
           const old = payload.old as Partial<Reacao>;
@@ -358,6 +422,9 @@ export default function ChatGeralModal({
   }, [visible, carregar, fonte]);
 
   const fechar = () => {
+    setBuscando(false);
+    setTermo('');
+    setEditando(null);
     setAudioAtivo(null);
     setPendente(null);
     setRespondendo(null);
@@ -369,8 +436,10 @@ export default function ChatGeralModal({
   const linhas = useMemo<Linha[]>(() => {
     const asc: Linha[] = [];
     let diaAnterior = '';
+    const q = buscando ? termo.trim().toLowerCase() : '';
     for (const m of mensagens) {
       if (mod.bloqueados.has(m.autor_id)) continue;
+      if (q && !(`${m.texto ?? ''} ${m.midia_nome ?? ''} ${m.autor_nome}`.toLowerCase().includes(q))) continue;
       const dia = chaveDoDia(m.created_at);
       if (dia !== diaAnterior) {
         asc.push({ tipo: 'dia', id: 'dia-' + dia, rotulo: rotuloDoDia(m.created_at, t('chatGeral.hoje'), t('chatGeral.ontem')) });
@@ -379,7 +448,7 @@ export default function ChatGeralModal({
       asc.push({ tipo: 'msg', id: m.id, msg: m });
     }
     return asc.reverse();
-  }, [mensagens, t, mod.bloqueados]);
+  }, [mensagens, t, mod.bloqueados, buscando, termo]);
 
   const porId = useMemo(() => {
     const mapa = new Map<string, MensagemGeral>();
@@ -421,8 +490,22 @@ export default function ChatGeralModal({
     if (!tx || enviando) return;
     if (barrarSeOfensivo(tx, t)) return;
     setEnviando(true);
+    pararDeDigitar();
     try {
-      await inserir({ tipo: 'texto', texto: tx });
+      if (editando) {
+        const r = await editarMensagem(chave, editando.id, tx);
+        if (r !== 'ok') {
+          Alert.alert(t('chatGeral.editar'), r === 'prazo' ? t('chatGeral.editarPrazo') : t('chatGeral.erroEnviarTexto'));
+          return;
+        }
+        setMensagens(prev => prev.map(m => (m.id === editando.id ? { ...m, texto: tx, editada_em: new Date().toISOString() } : m)));
+        setEditando(null);
+        setTexto('');
+        return;
+      }
+      const mencoes = mencoesNoTexto(tx, mencionados.current);
+      await inserir({ tipo: 'texto', texto: tx, mencoes: mencoes.length ? mencoes : null });
+      mencionados.current.clear();
       setTexto('');
     } catch (e: any) {
       Alert.alert(t('chatGeral.erroEnviar'), e?.message ?? t('chatGeral.erroEnviarTexto'));
@@ -641,14 +724,17 @@ export default function ChatGeralModal({
   const anexar = () => {
     Keyboard.dismiss();
     if (barrarSeOfensivo(texto, t)) return;
-    Alert.alert(fonte.titulo, undefined, [
-      { text: t('chatGeral.galeria'), onPress: escolherDaGaleria },
-      { text: t('chatGeral.cameraTitulo'), onPress: escolherCamera },
-      // Só nos binários com o seletor de arquivos (1.5.0+).
-      ...(podeAnexarArquivo ? [{ text: t('chatGeral.arquivoOpcao'), onPress: anexarArquivo }] : []),
-      { text: t('common.cancelar'), style: 'cancel' as const },
-    ]);
+    setAnexarAberto(true);
   };
+  // O "+" virou uma folha com ícones (01/12/2026): o Alert do Android só
+  // mostra 3 botões e agora são 4 opções.
+  const opcoesAnexo: OpcaoAnexo[] = [
+    { id: 'galeria', icone: 'images', cor: '#7B61FF', texto: t('chatGeral.galeria'), onPress: escolherDaGaleria },
+    { id: 'camera', icone: 'camera', cor: '#E84B1A', texto: t('chatGeral.cameraTitulo'), onPress: escolherCamera },
+    // Só nos binários com o seletor de arquivos (1.5.0+).
+    ...(podeAnexarArquivo ? [{ id: 'arquivo', icone: 'document-text', cor: '#2B579A', texto: t('chatGeral.arquivoOpcao'), onPress: anexarArquivo }] : []),
+    { id: 'enquete', icone: 'stats-chart', cor: '#1DAA61', texto: t('enquete.titulo'), onPress: () => setEnqueteAberta(true) },
+  ];
 
   const enviarGravacao = async (uri: string, duracaoMs: number) => {
     setEnviando(true);
@@ -748,6 +834,77 @@ export default function ChatGeralModal({
     ]);
   };
 
+  // ── Recursos do WhatsApp: ações (01/12/2026) ──────────────────────────────
+  const copiar = async (msg: MensagemGeral) => {
+    setMenuDe(null);
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-var-requires
+      const Clip = require('expo-clipboard') as typeof import('expo-clipboard');
+      await Clip.setStringAsync(semFormatacao(msg.texto ?? ''));
+    } catch { /* binário sem o módulo */ }
+  };
+
+  const comecarEdicao = (msg: MensagemGeral) => {
+    setMenuDe(null);
+    setRespondendo(null);
+    setEditando(msg);
+    setTexto(msg.texto ?? '');
+    setTimeout(() => inputRef.current?.focus(), 300);
+  };
+
+  const alternarFixar = async (msg: MensagemGeral) => {
+    setMenuDe(null);
+    const desafixar = fixada?.mensagem_id === msg.id;
+    const r = await fixarMensagem(chave, desafixar ? null : msg.id);
+    if (r !== 'ok') { Alert.alert(t('chatGeral.fixar'), t('chatGeral.erroEnviarTexto')); return; }
+    setFixada(desafixar ? null : { chave, mensagem_id: msg.id, autor_nome: msg.autor_nome, resumo: resumo(msg) });
+  };
+
+  const irParaMensagem = (id: string) => {
+    const i = linhas.findIndex(l => l.id === id);
+    if (i < 0) { Alert.alert(t('chatGeral.fixada'), t('chatGeral.mensagemAntiga')); return; }
+    listaRef.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0.5 });
+  };
+
+  const abrirEncaminhar = (msg: MensagemGeral) => {
+    setMenuDe(null);
+    setTimeout(() => setEncaminhando(msg), 350);
+  };
+
+  const enviarEnquete = async (pergunta: string, opcoes: string[], multipla: boolean): Promise<boolean> => {
+    if (barrarSeOfensivo(`${pergunta} ${opcoes.join(' ')}`, t)) return false;
+    try {
+      const id = await criarEnquete(chave, pergunta, opcoes, multipla);
+      await inserir({ tipo: 'texto', texto: `📊 ${pergunta}`, enquete_id: id });
+      return true;
+    } catch (e: any) {
+      const traduzido = erroDaConversa(t, e?.message);
+      Alert.alert(t('enquete.criar'), traduzido ?? e?.message ?? t('chatGeral.erroEnviarTexto'));
+      return false;
+    }
+  };
+
+  const escolherSilencio = async (horas: number | null | false) => {
+    const ok = await silenciar(chave, userId, horas);
+    if (ok) setMudo(horas !== false);
+    else Alert.alert(t('common.erro'), t('chatGeral.erroEnviarTexto'));
+  };
+
+  // "@": a palavra que está sendo digitada depois do arroba.
+  const mencaoAtual = useMemo(() => buscaDeMencao(texto, selecao.end), [texto, selecao.end]);
+  const sugestoes = useMemo(() => {
+    if (!mencaoAtual) return [];
+    const q = mencaoAtual.termo.toLowerCase();
+    return participantes.filter(p => !q || p.nome.toLowerCase().includes(q)).slice(0, 6);
+  }, [mencaoAtual, participantes]);
+  const escolherMencao = (p: Participante) => {
+    if (!mencaoAtual) return;
+    const r = inserirMencao(texto, mencaoAtual.inicio, selecao.end, p.nome);
+    mencionados.current.set(p.user_id, p.nome);
+    setTexto(r.texto);
+    setSelecao({ start: r.cursor, end: r.cursor });
+  };
+
   // ── Resumo de uma mensagem (citação da resposta) ──────────────────────────
   const resumo = (m: MensagemGeral) => {
     if (m.tipo === 'imagem') return m.texto ? `${t('chatGeral.foto')} · ${m.texto}` : t('chatGeral.foto');
@@ -770,9 +927,13 @@ export default function ChatGeralModal({
     // como no WhatsApp.
     const ehFigurinha = m.tipo === 'imagem' && !!m.midia_path && /\.webp$/i.test(m.midia_path) && !m.texto && !m.resposta_a;
 
+    const lida = comTiques && minha && !!lidoAte && new Date(lidoAte).getTime() >= new Date(m.created_at).getTime();
+    const ehEnquete = !!m.enquete_id;
+
     return (
+      <ArrastarParaResponder ativo={!euSilenciado && !buscando} cor={COR} onResponder={() => responder(m)}>
       <View style={[cs.bubbleRow, minha && cs.bubbleRowMine]}>
-        <View style={{ maxWidth: '80%', alignItems: minha ? 'flex-end' : 'flex-start' }}>
+        <View style={{ maxWidth: ehEnquete ? '88%' : '80%', alignItems: minha ? 'flex-end' : 'flex-start' }}>
           <Pressable
             onLongPress={() => { Keyboard.dismiss(); setMenuDe(m); }}
             delayLongPress={300}
@@ -863,7 +1024,16 @@ export default function ChatGeralModal({
               <Text style={[cs.bubbleText, { color: corTexto }]}>{t('chatGeral.video')}</Text>
             ) : null}
 
-            {!!m.texto && (
+            {ehEnquete ? (
+              <EnqueteCartao
+                id={m.enquete_id!}
+                cor={minha && whatsapp && !isDark ? '#00A884' : (minha ? MB.progresso : COR)}
+                corTexto={corTexto}
+                corSuave={minha ? MB.suave : C.textMuted}
+                corTrilho={minha ? MB.trilho : C.bubbleOtherBorder}
+                onLongPress={() => setMenuDe(m)}
+              />
+            ) : !!m.texto && (
               <View style={ehFoto ? { paddingHorizontal: 8, paddingTop: 6 } : undefined}>
                 <TextoComLinks
                   texto={m.texto}
@@ -875,9 +1045,18 @@ export default function ChatGeralModal({
             )}
             {m.tipo === 'texto' && !soLinkDeImagem(m.texto) && <PreviaLink texto={m.texto} minha={minha} C={C} />}
 
-            <Text style={[cs.hora, { color: minha && !ehFigurinha ? MB.hora : C.textMuted }, ehFoto && { paddingHorizontal: 8, paddingBottom: 4 }]}>
-              {horaCurta(m.created_at)}
-            </Text>
+            <View style={[cs.horaLinha, ehFoto && { paddingHorizontal: 8, paddingBottom: 4 }]}>
+              {!!m.editada_em && (
+                <Text style={[cs.hora, { marginTop: 0, color: minha && !ehFigurinha ? MB.hora : C.textMuted }]}>{t('chatGeral.editada')} · </Text>
+              )}
+              <Text style={[cs.hora, { marginTop: 0, color: minha && !ehFigurinha ? MB.hora : C.textMuted }]}>
+                {horaCurta(m.created_at)}
+              </Text>
+              {comTiques && minha && (
+                <Ionicons name="checkmark-done" size={15} style={{ marginLeft: 3 }}
+                  color={lida ? '#34B7F1' : (minha && !ehFigurinha ? MB.hora : C.textMuted)} />
+              )}
+            </View>
           </Pressable>
 
           {(chips.length > 0 || (ehAdmin && nDen > 0)) && (
@@ -904,6 +1083,7 @@ export default function ChatGeralModal({
           )}
         </View>
       </View>
+      </ArrastarParaResponder>
     );
   };
 
@@ -922,11 +1102,39 @@ export default function ChatGeralModal({
           <TouchableOpacity onPress={fechar} style={cs.headerBtn} hitSlop={10}>
             <Ionicons name="chevron-back" size={24} color="#fff" />
           </TouchableOpacity>
+          {buscando ? (
+            <TextInput
+              style={cs.buscaInput}
+              placeholder={t('chatGeral.buscarNaConversa')}
+              placeholderTextColor="rgba(255,255,255,0.7)"
+              value={termo}
+              onChangeText={setTermo}
+              autoFocus
+              autoCorrect={false}
+              returnKeyType="search"
+            />
+          ) : (
           <TouchableOpacity style={{ flex: 1 }} disabled={!onCabecalho} onPress={onCabecalho} activeOpacity={0.7}>
-            <Text style={cs.headerTitle} numberOfLines={1}>{fonte.titulo}</Text>
-            <Text style={cs.headerSub} numberOfLines={1}>{fonte.subtitulo}</Text>
+            <Text style={cs.headerTitle} numberOfLines={1}>{mudo ? '🔕 ' : ''}{fonte.titulo}</Text>
+            <Text style={cs.headerSub} numberOfLines={1}>
+              {digitando.length > 0
+                ? (fonte.tipo === 'privada' && !fonte.grupoConversa
+                  ? t('chatGeral.digitando')
+                  : t('chatGeral.digitandoNomes', { nomes: digitando.slice(0, 3).join(', ') }))
+                : outroOnline ? t('chatGeral.online') : fonte.subtitulo}
+            </Text>
           </TouchableOpacity>
-          {onCabecalho ? (
+          )}
+          <TouchableOpacity onPress={() => { if (buscando) { setBuscando(false); setTermo(''); } else setBuscando(true); }} hitSlop={10} style={cs.headerBtn}>
+            <Ionicons name={buscando ? 'close' : 'search'} size={21} color="rgba(255,255,255,0.9)" />
+          </TouchableOpacity>
+          {!buscando && (
+            <TouchableOpacity onPress={() => { if (mudo) escolherSilencio(false); else setSilenciarAberto(true); }} hitSlop={10} style={cs.headerBtn}
+              accessibilityLabel={mudo ? t('chatGeral.voltarAvisar') : t('chatGeral.silenciarConversa')}>
+              <Ionicons name={mudo ? 'notifications-off' : 'notifications-outline'} size={21} color="rgba(255,255,255,0.9)" />
+            </TouchableOpacity>
+          )}
+          {buscando ? null : onCabecalho ? (
             <TouchableOpacity onPress={onCabecalho} hitSlop={10} style={cs.headerBtn}>
               <Ionicons name="people-outline" size={22} color="rgba(255,255,255,0.9)" />
             </TouchableOpacity>
@@ -937,9 +1145,30 @@ export default function ChatGeralModal({
           )}
         </View>
 
+        {fixada && !buscando && (
+          <TouchableOpacity style={[cs.fixadaBar, { backgroundColor: C.inputBarBg, borderBottomColor: C.inputBarBorder }]}
+            onPress={() => irParaMensagem(fixada.mensagem_id)} activeOpacity={0.8}>
+            <Ionicons name="pin" size={16} color={COR} />
+            <View style={{ flex: 1 }}>
+              <Text style={[cs.fixadaNome, { color: COR }]} numberOfLines={1}>{fixada.autor_nome ?? t('chatGeral.fixada')}</Text>
+              <Text style={[cs.fixadaTexto, { color: C.text }]} numberOfLines={1}>{semFormatacao(fixada.resumo ?? '')}</Text>
+            </View>
+            {moderaChat && (
+              <TouchableOpacity onPress={() => fixarMensagem(chave, null).then(r => { if (r === 'ok') setFixada(null); })} hitSlop={10}>
+                <Ionicons name="close" size={18} color={C.textMuted} />
+              </TouchableOpacity>
+            )}
+          </TouchableOpacity>
+        )}
+
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {loading ? (
             <View style={{ flex: 1 }}><ActivityIndicator color={COR} style={{ marginTop: 30 }} /></View>
+          ) : linhas.length === 0 && buscando ? (
+            <View style={cs.emptyWrap}>
+              <Ionicons name="search" size={40} color={C.emptyIcon} />
+              <Text style={cs.emptyText}>{termo.trim() ? t('chatGeral.buscaVazia') : t('chatGeral.buscaDica')}</Text>
+            </View>
           ) : linhas.length === 0 ? (
             <View style={cs.emptyWrap}>
               <Ionicons name="chatbubbles-outline" size={44} color={C.emptyIcon} />
@@ -948,8 +1177,13 @@ export default function ChatGeralModal({
             </View>
           ) : (
             <FlatList
+              ref={listaRef}
               inverted
               data={linhas}
+              onScrollToIndexFailed={info => {
+                listaRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+                setTimeout(() => listaRef.current?.scrollToIndex({ index: info.index, animated: true, viewPosition: 0.5 }), 350);
+              }}
               keyExtractor={l => l.id}
               contentContainerStyle={cs.list}
               keyboardShouldPersistTaps="handled"
@@ -963,6 +1197,10 @@ export default function ChatGeralModal({
                 <View style={cs.diaWrap}>
                   <Text style={[cs.dia, { backgroundColor: C.diaBg }]}>{item.rotulo}</Text>
                 </View>
+              ) : buscando ? (
+                <TouchableOpacity activeOpacity={0.8} onPress={() => { const id = item.msg.id; setBuscando(false); setTermo(''); setTimeout(() => irParaMensagem(id), 400); }}>
+                  <View pointerEvents="none">{renderMensagem(item.msg)}</View>
+                </TouchableOpacity>
               ) : renderMensagem(item.msg)}
             />
           )}
@@ -991,6 +1229,33 @@ export default function ChatGeralModal({
             </View>
           )}
 
+          {editando && (
+            <View style={cs.respondendoBar}>
+              <View style={cs.respondendoFaixa} />
+              <Ionicons name="pencil" size={18} color={COR} />
+              <View style={{ flex: 1 }}>
+                <Text style={cs.respondendoNome} numberOfLines={1}>{t('chatGeral.editando')}</Text>
+                <Text style={cs.respondendoTexto} numberOfLines={1}>{semFormatacao(editando.texto ?? '')}</Text>
+              </View>
+              <TouchableOpacity onPress={() => { setEditando(null); setTexto(''); }} hitSlop={10}>
+                <Ionicons name="close" size={20} color={C.textMuted} />
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {sugestoes.length > 0 && !gravando && (
+            <View style={[cs.sugestoes, { backgroundColor: C.inputBarBg, borderTopColor: C.inputBarBorder }]}>
+              {sugestoes.map(p => (
+                <TouchableOpacity key={p.user_id} style={cs.sugestao} onPress={() => escolherMencao(p)}>
+                  <View style={[cs.sugestaoBola, { backgroundColor: COR }]}>
+                    <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{(p.nome.trim()[0] ?? '?').toUpperCase()}</Text>
+                  </View>
+                  <Text style={{ color: C.text, fontSize: 15 }} numberOfLines={1}>{p.nome}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+
           {respondendo && (
             <View style={cs.respondendoBar}>
               <View style={cs.respondendoFaixa} />
@@ -1006,7 +1271,12 @@ export default function ChatGeralModal({
             </View>
           )}
 
-          {euSilenciado ? (
+          {fonte.somenteLeitura && !euSilenciado ? (
+            <View style={[cs.inputRow, { paddingBottom: 10 + padBottom, justifyContent: 'center', alignItems: 'center' }]}>
+              <Ionicons name="megaphone-outline" size={16} color={C.textMuted} />
+              <Text style={cs.silenciadoTexto}>{fonte.somenteLeitura}</Text>
+            </View>
+          ) : euSilenciado ? (
             <View style={[cs.inputRow, { paddingBottom: 10 + padBottom, justifyContent: 'center', alignItems: 'center' }]}>
               <Ionicons name="volume-mute-outline" size={16} color={C.textMuted} />
               <Text style={cs.silenciadoTexto}>{t('moderacao.suspensoAviso')}</Text>
@@ -1050,7 +1320,7 @@ export default function ChatGeralModal({
                   placeholder={t('chatGeral.placeholder')}
                   placeholderTextColor={C.placeholder}
                   value={texto}
-                  onChangeText={setTexto}
+                  onChangeText={v => { setTexto(v); if (v.trim()) avisarDigitando(); }}
                   onSelectionChange={e => setSelecao(e.nativeEvent.selection)}
                   onFocus={conferirColar}
                   multiline
@@ -1080,10 +1350,10 @@ export default function ChatGeralModal({
               ) : mostrarMic ? null : (
                 <TouchableOpacity
                   style={[cs.sendBtn, { opacity: pendente || texto.trim() ? 1 : 0.5 }]}
-                  onPress={pendente ? enviarPendente : enviarTexto}
+                  onPress={pendente && !editando ? enviarPendente : enviarTexto}
                   disabled={!pendente && !texto.trim()}
                 >
-                  <Ionicons name="send" size={17} color="#fff" />
+                  <Ionicons name={editando ? 'checkmark' : 'send'} size={editando ? 20 : 17} color="#fff" />
                 </TouchableOpacity>
               )}
             </View>
@@ -1091,6 +1361,29 @@ export default function ChatGeralModal({
           )}
         </KeyboardAvoidingView>
 
+        <AnexarFolha visivel={anexarAberto} opcoes={opcoesAnexo} C={C} onFechar={() => setAnexarAberto(false)} />
+        <AnexarFolha
+          visivel={silenciarAberto}
+          C={C}
+          onFechar={() => setSilenciarAberto(false)}
+          opcoes={[
+            { id: '8h', icone: 'time-outline', cor: '#8696A0', texto: t('chatGeral.silenciar8h'), onPress: () => escolherSilencio(8) },
+            { id: '1s', icone: 'calendar-outline', cor: '#8696A0', texto: t('chatGeral.silenciar1sem'), onPress: () => escolherSilencio(168) },
+            { id: 'sempre', icone: 'notifications-off', cor: '#E84B1A', texto: t('chatGeral.silenciarSempre'), onPress: () => escolherSilencio(null) },
+          ]}
+        />
+        <CriarEnqueteModal visivel={enqueteAberta} cor={COR} C={C} onFechar={() => setEnqueteAberta(false)} onCriar={enviarEnquete} />
+        <EncaminharModal
+          visivel={!!encaminhando}
+          userId={userId}
+          cor={COR}
+          C={C}
+          onFechar={() => setEncaminhando(null)}
+          onEscolher={async d => {
+            if (!encaminhando) return;
+            await encaminhar({ t, msg: encaminhando, origem: fonte, destino: d.fonte, userId, autorNome: meuNome });
+          }}
+        />
         <MemesModal visivel={memesAberto} onFechar={() => setMemesAberto(false)} onEscolher={enviarMeme} onEscolherGif={enviarGif} userId={userId} ehAdmin={ehAdmin} cor={COR} />
 
         {/* ── Menu ao segurar a mensagem ─────────────────────────────────── */}
@@ -1111,6 +1404,20 @@ export default function ChatGeralModal({
                 </View>
                 {!euSilenciado && (
                   <ItemMenu icone="arrow-undo-outline" texto={t('chatGeral.responder')} cor={C.text} onPress={() => responder(menuDe)} />
+                )}
+                {menuDe.tipo === 'texto' && !menuDe.enquete_id && (
+                  <ItemMenu icone="copy-outline" texto={t('chatGeral.copiar')} cor={C.text} onPress={() => copiar(menuDe)} />
+                )}
+                {menuDe.autor_id === userId && menuDe.tipo === 'texto' && !menuDe.enquete_id && aindaPodeEditar(menuDe.created_at) && !euSilenciado && (
+                  <ItemMenu icone="pencil-outline" texto={t('chatGeral.editar')} cor={C.text} onPress={() => comecarEdicao(menuDe)} />
+                )}
+                {!menuDe.enquete_id && (
+                  <ItemMenu icone="arrow-redo-outline" texto={t('encaminhar.titulo')} cor={C.text} onPress={() => abrirEncaminhar(menuDe)} />
+                )}
+                {moderaChat && (
+                  <ItemMenu icone={fixada?.mensagem_id === menuDe.id ? 'pin' : 'pin-outline'}
+                    texto={fixada?.mensagem_id === menuDe.id ? t('chatGeral.desafixar') : t('chatGeral.fixar')}
+                    cor={C.text} onPress={() => alternarFixar(menuDe)} />
                 )}
                 {menuDe.tipo === 'imagem' && !!menuDe.midia_path && (
                   <ItemMenu icone="happy-outline" texto={t('memes.salvarComoMeme')} cor={C.text} onPress={() => salvarComoMeme(menuDe)} />
@@ -1563,6 +1870,14 @@ function buildStyles(C: PaletaChat, COR: string, extra?: { header: string; envio
   // sumiam (11/10/2026). Como linha, o flex vale para a largura.
   gravadorAberto: { flex: 1, flexDirection: 'row', alignItems: 'center' },
   input: { flex: 1, maxHeight: 110, backgroundColor: C.inputBg, borderRadius: 19, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 9, fontSize: 15, color: C.text },
+  horaLinha: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-end', marginTop: 3 },
+  buscaInput: { flex: 1, color: '#fff', fontSize: 16, paddingVertical: 6 },
+  fixadaBar: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  fixadaNome: { fontSize: 12, fontWeight: '800' },
+  fixadaTexto: { fontSize: 13.5 },
+  sugestoes: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 4 },
+  sugestao: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  sugestaoBola: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   gifBtn: { borderWidth: 1.8, borderRadius: 7, paddingHorizontal: 4, paddingVertical: 1, minWidth: 32, alignItems: 'center' },
   gifBtnTexto: { fontSize: 11.5, fontWeight: '900', letterSpacing: 0.5 },
   sendBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: extra?.envio ?? COR },

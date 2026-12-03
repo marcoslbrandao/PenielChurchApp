@@ -13,8 +13,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, FlatList, ActivityIndicator, Modal, TextInput,
-  Alert, Platform, KeyboardAvoidingView, Image,
+  Alert, Platform, KeyboardAvoidingView, Image, Switch,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import {
+  dadosDoGrupo, configurarGrupo, definirAdmin, subirFotoDoGrupo, urlDaFotoDoGrupo, type DadosGrupo,
+} from '../lib/chatRecursos';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -233,8 +237,66 @@ export function DadosDoGrupoModal({ visivel, conversaId, nome, userId, onFechar,
   const [adicionando, setAdicionando] = useState(false);
   const [marcados, setMarcados] = useState<Map<string, string>>(new Map());
   const [ocupado, setOcupado] = useState(false);
+  // Foto, descrição, admins e "só admins enviam" (01/12/2026).
+  const [dados, setDados] = useState<DadosGrupo | null>(null);
+  const [fotoUrl, setFotoUrl] = useState<string | null>(null);
+  const [editandoDescr, setEditandoDescr] = useState(false);
+  const [descrTexto, setDescrTexto] = useState('');
 
   const souDono = membros.some(m => m.user_id === userId && m.dono);
+  const souAdmin = souDono || !!dados?.sou_admin;
+
+  const lerDados = async () => {
+    const d = await dadosDoGrupo(conversaId);
+    setDados(d);
+    setFotoUrl(d?.foto_path ? await urlDaFotoDoGrupo(d.foto_path) : null);
+  };
+
+  const trocarFoto = async () => {
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6 });
+    const a = !r.canceled ? r.assets?.[0] : undefined;
+    if (!a) return;
+    setOcupado(true);
+    const caminho = await subirFotoDoGrupo(conversaId, userId, a.uri);
+    const ok = caminho ? await configurarGrupo(conversaId, { fotoPath: caminho }) : false;
+    setOcupado(false);
+    if (!ok) { Alert.alert(t('common.erro'), t('conversas.erroSemAcesso')); return; }
+    lerDados();
+  };
+
+  const salvarDescricao = async () => {
+    setOcupado(true);
+    const ok = await configurarGrupo(conversaId, { descricao: descrTexto.trim() || '' });
+    setOcupado(false);
+    if (!ok) { Alert.alert(t('common.erro'), t('conversas.erroSemAcesso')); return; }
+    setEditandoDescr(false);
+    lerDados();
+  };
+
+  const alternarSoAdmins = async (v: boolean) => {
+    setDados(d => (d ? { ...d, so_admins: v } : d));
+    if (!(await configurarGrupo(conversaId, { soAdmins: v }))) {
+      setDados(d => (d ? { ...d, so_admins: !v } : d));
+      Alert.alert(t('common.erro'), t('conversas.erroSemAcesso'));
+    }
+  };
+
+  const opcoesDoMembro = (m: MembroDoGrupo) => {
+    if (m.user_id === userId || m.dono || !souAdmin) return;
+    const botoes: { text: string; style?: 'cancel' | 'destructive'; onPress?: () => void }[] = [];
+    if (souDono) {
+      botoes.push({
+        text: m.admin ? t('grupoConversa.tirarAdmin') : t('grupoConversa.tornarAdmin'),
+        onPress: async () => {
+          if (!(await definirAdmin(conversaId, m.user_id, !m.admin))) { Alert.alert(t('common.erro'), t('conversas.erroSemAcesso')); return; }
+          carregar();
+        },
+      });
+    }
+    botoes.push({ text: t('grupoConversa.remover'), style: 'destructive', onPress: () => remover(m) });
+    botoes.push({ text: t('common.cancelar'), style: 'cancel' });
+    Alert.alert(m.nome, undefined, botoes);
+  };
   const ids = useMemo(() => new Set(membros.map(m => m.user_id)), [membros]);
 
   const carregar = async () => {
@@ -250,7 +312,9 @@ export function DadosDoGrupoModal({ visivel, conversaId, nome, userId, onFechar,
     setNomeAtual(nome);
     setEditandoNome(false);
     setAdicionando(false);
+    setEditandoDescr(false);
     carregar();
+    lerDados();
   }, [visivel, conversaId]);
 
   const salvarNome = async () => {
@@ -266,7 +330,7 @@ export function DadosDoGrupoModal({ visivel, conversaId, nome, userId, onFechar,
   };
 
   const remover = (m: MembroDoGrupo) => {
-    Alert.alert(t('grupoConversa.removerTitulo'), t('grupoConversa.removerTexto', { nome: m.nome }), [
+    setTimeout(() => Alert.alert(t('grupoConversa.removerTitulo'), t('grupoConversa.removerTexto', { nome: m.nome }), [
       { text: t('common.cancelar'), style: 'cancel' },
       {
         text: t('grupoConversa.remover'), style: 'destructive', onPress: async () => {
@@ -275,7 +339,7 @@ export function DadosDoGrupoModal({ visivel, conversaId, nome, userId, onFechar,
           onMudou(nomeAtual, l.length);
         },
       },
-    ]);
+    ]), 300);
   };
 
   const confirmarAdicionar = async () => {
@@ -354,7 +418,18 @@ export function DadosDoGrupoModal({ visivel, conversaId, nome, userId, onFechar,
           ListHeaderComponent={(
             <View>
               <View style={s.cartaoNome}>
-                <View style={[s.iconeGrupo]}><Ionicons name="people" size={34} color="#fff" /></View>
+                <TouchableOpacity disabled={!souAdmin || ocupado} onPress={trocarFoto} activeOpacity={0.8}>
+                  {fotoUrl ? (
+                    <Image source={{ uri: fotoUrl }} style={[s.iconeGrupo, { backgroundColor: '#ddd' }]} />
+                  ) : (
+                    <View style={[s.iconeGrupo]}><Ionicons name="people" size={34} color="#fff" /></View>
+                  )}
+                  {souAdmin && (
+                    <View style={s.fotoCamera}>
+                      {ocupado ? <ActivityIndicator size="small" color="#fff" /> : <Ionicons name="camera" size={14} color="#fff" />}
+                    </View>
+                  )}
+                </TouchableOpacity>
                 {editandoNome ? (
                   <View style={{ width: '100%', gap: 10 }}>
                     <TextInput style={s.campo} value={nomeTexto} onChangeText={setNomeTexto} maxLength={NOME_MAX} autoFocus />
@@ -369,18 +444,50 @@ export function DadosDoGrupoModal({ visivel, conversaId, nome, userId, onFechar,
                   </View>
                 ) : (
                   <TouchableOpacity
-                    disabled={!souDono}
+                    disabled={!souAdmin}
                     onPress={() => { setNomeTexto(nomeAtual); setEditandoNome(true); }}
                     style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
                   >
                     <Text style={s.nomeGrupo} numberOfLines={2}>{nomeAtual}</Text>
-                    {souDono && <Ionicons name="pencil" size={16} color={C.textMuted} />}
+                    {souAdmin && <Ionicons name="pencil" size={16} color={C.textMuted} />}
                   </TouchableOpacity>
                 )}
                 <Text style={s.dica}>{t('grupoConversa.subtitulo', { n: membros.length })}</Text>
+                {editandoDescr ? (
+                  <View style={{ width: '100%', gap: 8 }}>
+                    <TextInput style={[s.campo, { minHeight: 80 }]} value={descrTexto} onChangeText={setDescrTexto}
+                      placeholder={t('grupoConversa.descricaoPlaceholder')} placeholderTextColor={C.textDim} multiline maxLength={500} autoFocus />
+                    <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
+                      <TouchableOpacity onPress={() => setEditandoDescr(false)} style={s.botaoSec}>
+                        <Text style={s.botaoSecTexto}>{t('common.cancelar')}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity onPress={salvarDescricao} style={s.botao} disabled={ocupado}>
+                        <Text style={s.botaoTexto}>{t('grupoConversa.salvar')}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ) : dados?.descricao ? (
+                  <TouchableOpacity disabled={!souAdmin} onPress={() => { setDescrTexto(dados.descricao ?? ''); setEditandoDescr(true); }}>
+                    <Text style={[s.descricao, { color: C.text }]}>{dados.descricao}</Text>
+                  </TouchableOpacity>
+                ) : souAdmin ? (
+                  <TouchableOpacity onPress={() => { setDescrTexto(''); setEditandoDescr(true); }}>
+                    <Text style={[s.dica, { color: COR, fontWeight: '700' }]}>{t('grupoConversa.adicionarDescricao')}</Text>
+                  </TouchableOpacity>
+                ) : null}
                 <Text style={[s.dica, { textAlign: 'center' }]}>{t('grupoConversa.aviso')}</Text>
               </View>
-              {souDono && (
+              {souAdmin && (
+                <View style={s.linha}>
+                  <Ionicons name="megaphone-outline" size={22} color={C.text} />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={s.nome}>{t('grupoConversa.soAdmins')}</Text>
+                    <Text style={s.dicaLinha}>{t('grupoConversa.soAdminsSub')}</Text>
+                  </View>
+                  <Switch value={!!dados?.so_admins} onValueChange={alternarSoAdmins} trackColor={{ true: COR, false: undefined }} />
+                </View>
+              )}
+              {souAdmin && (
                 <TouchableOpacity style={s.linha} onPress={() => { setMarcados(new Map()); setAdicionando(true); }}>
                   <View style={[s.iconeAcao]}><Ionicons name="person-add" size={18} color="#fff" /></View>
                   <Text style={[s.nome, { flex: 1, marginLeft: 12, color: COR }]}>{t('grupoConversa.adicionar')}</Text>
@@ -390,18 +497,18 @@ export function DadosDoGrupoModal({ visivel, conversaId, nome, userId, onFechar,
             </View>
           )}
           renderItem={({ item: m }) => (
-            <View style={s.linha}>
+            <TouchableOpacity style={s.linha} activeOpacity={0.7}
+              disabled={!souAdmin || m.user_id === userId || m.dono} onPress={() => opcoesDoMembro(m)}>
               <Avatar nome={m.nome} foto={m.foto} />
               <View style={{ flex: 1, marginLeft: 12 }}>
                 <Text style={s.nome} numberOfLines={1}>{m.user_id === userId ? t('conversas.voce') : m.nome}</Text>
-                {m.dono && <Text style={s.selo}>{t('grupoConversa.dono')}</Text>}
+                {m.dono ? <Text style={s.selo}>{t('grupoConversa.dono')}</Text>
+                  : m.admin ? <Text style={s.selo}>{t('grupoConversa.admin')}</Text> : null}
               </View>
-              {souDono && m.user_id !== userId && (
-                <TouchableOpacity onPress={() => remover(m)} hitSlop={10}>
-                  <Ionicons name="remove-circle-outline" size={22} color="#C0392B" />
-                </TouchableOpacity>
+              {souAdmin && m.user_id !== userId && !m.dono && (
+                <Ionicons name="ellipsis-vertical" size={18} color={C.textMuted} />
               )}
-            </View>
+            </TouchableOpacity>
           )}
           ListFooterComponent={carregando ? null : (
             <View style={{ marginTop: 18 }}>
@@ -452,6 +559,8 @@ function estilos(C: ThemeColors) {
     cartaoNome: { alignItems: 'center', gap: 8, padding: 20, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
     iconeGrupo: { width: 72, height: 72, borderRadius: 36, backgroundColor: COR, alignItems: 'center', justifyContent: 'center' },
     iconeAcao: { width: 40, height: 40, borderRadius: 20, backgroundColor: COR, alignItems: 'center', justifyContent: 'center' },
+    descricao: { fontSize: 14, textAlign: 'center', lineHeight: 20, paddingHorizontal: 8 },
+    fotoCamera: { position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: COR, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
     nomeGrupo: { fontSize: 20, fontWeight: '800', color: C.text, textAlign: 'center' },
   });
 }

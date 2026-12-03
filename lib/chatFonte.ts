@@ -35,6 +35,10 @@ export type FonteChat = {
   titulo: string;
   subtitulo: string;
   cor: string;
+  /** Grupo "só admins enviam" e eu não sou admin: a barra de digitar vira aviso. */
+  somenteLeitura?: string;
+  /** Conversa a dois: a outra pessoa (para o "online"). */
+  outro?: string;
   /** Grupo de conversa criado por membro (01/12/2026), tipo 'privada'. */
   grupoConversa?: boolean;
   /** 'whatsapp' = cores do WhatsApp (só o Chat da Igreja, 01/12/2026). */
@@ -74,9 +78,9 @@ export const BUCKET_PRIVADO = 'chat-privado';
 /** Conversa privada entre dois membros (11/11/2026). Mesmo formato de linha
  *  do Chat da Igreja, mais `conversa_id`. Protegida = adulto com menor:
  *  guarda 4 meses e não envia entre 22h e 7h (ver a migração 20261111220000). */
-export function fontePrivada(t: TFunction, conversa: string, nome: string, protegida: boolean): FonteChat {
+export function fontePrivada(t: TFunction, conversa: string, nome: string, protegida: boolean, outro?: string | null): FonteChat {
   return {
-    tipo: 'privada', conversa, destino: `privada:${conversa}`,
+    tipo: 'privada', conversa, destino: `privada:${conversa}`, outro: outro ?? undefined,
     tabela: 'conversa_mensagens', tabelaReacoes: 'conversa_reacoes',
     bucket: BUCKET_PRIVADO, prefixo: conversa,
     titulo: nome,
@@ -111,6 +115,9 @@ export function deLinha(f: FonteChat, r: any): MensagemGeral {
     midia_mime: r.midia_mime ?? null,
     resposta_a: r.resposta_a ?? null,
     created_at: r.created_at,
+    editada_em: r.editada_em ?? null,
+    mencoes: r.mencoes ?? null,
+    enquete_id: r.enquete_id ?? null,
   };
 }
 
@@ -123,6 +130,8 @@ export function paraLinha(f: FonteChat, m: Partial<MensagemGeral>, autorId: stri
     autor_nome: autorNome || 'Membro',
     resposta_a: m.resposta_a ?? null,
   };
+  if (m.mencoes?.length) base.mencoes = m.mencoes;
+  if (m.enquete_id) base.enquete_id = m.enquete_id;
   if (f.tipo === 'grupo') base.grupo = f.grupo;
   const legenda = (m.texto ?? '').trim();
   switch (m.tipo) {

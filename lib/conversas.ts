@@ -31,6 +31,8 @@ export type ConversaResumo = {
   membros?: number;
   dono?: boolean;
   ultima_autor?: string | null;
+  grupo_foto?: string | null;
+  silenciada?: boolean;
 };
 
 export type MembroParaConversa = { user_id: string; nome: string; foto: string | null };
@@ -137,6 +139,8 @@ export function erroDaConversa(t: TFunction, mensagem?: string | null): string |
     case 'peniel_motivo': return t('conversas.erroMotivo');
     case 'peniel_so_menor': return t('conversas.erroSoMenor');
     case 'peniel_grupo_dois': return t('grupoConversa.erroDois');
+    case 'peniel_so_admins': return t('grupoConversa.soAdminsAviso');
+    case 'peniel_enquete_opcoes': return t('enquete.erroOpcoes');
     default: return null;
   }
 }
@@ -147,7 +151,7 @@ export function erroDaConversa(t: TFunction, mensagem?: string | null): string |
 // Marcos) — mas se o grupo ficar só com um adulto e um menor, o envio para
 // (peniel_grupo_dois). Regras no banco: migração 20261201120000.
 
-export type MembroDoGrupo = { user_id: string; nome: string; foto: string | null; dono: boolean };
+export type MembroDoGrupo = { user_id: string; nome: string; foto: string | null; dono: boolean; admin?: boolean };
 
 export type ResultadoCriarGrupo =
   | { status: 'ok'; conversa_id: string }

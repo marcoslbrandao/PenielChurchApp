@@ -143,7 +143,14 @@ Deno.serve(async (req) => {
         .from('profiles').select('id').in('id', profileIds).neq('role', 'visitante');
       if (profilesError) throw profilesError;
 
-      const memberProfileIds = (profilesData ?? []).map((p: any) => p.id);
+      let memberProfileIds = (profilesData ?? []).map((p: any) => p.id);
+      // Conversa do chat do grupo: quem silenciou este chat não recebe
+      // (01/12/2026). Menção fura o silêncio — vai por outro push, no banco.
+      if (record.origem === 'chat') {
+        const { data: mudos } = await supabase.rpc('usuarios_mudos', { p_chave: `grupo:${grupo}` });
+        const silenciados = new Set(((mudos ?? []) as string[]).map(String));
+        memberProfileIds = memberProfileIds.filter((id: string) => !silenciados.has(id));
+      }
       if (memberProfileIds.length === 0) {
         return new Response(JSON.stringify({ message: `Ninguém com conta de membro no grupo ${grupo} ainda.` }), { status: 200 });
       }

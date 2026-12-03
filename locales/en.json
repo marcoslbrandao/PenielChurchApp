@@ -1751,7 +1751,27 @@
     "tituloBanda": "Band chat",
     "subtituloBanda": "Band team only · disappear after 15 days",
     "colarImagem": "Paste copied image",
-    "colarErro": "Couldn't paste the image. Copy it again and try once more."
+    "colarErro": "Couldn't paste the image. Copy it again and try once more.",
+    "editar": "Edit",
+    "editarPrazo": "Messages can only be edited up to 15 minutes after sending.",
+    "editada": "edited",
+    "editando": "Editing message",
+    "copiar": "Copy",
+    "fixar": "Pin to top",
+    "desafixar": "Unpin",
+    "fixada": "Pinned message",
+    "mensagemAntiga": "That message is old and is no longer loaded here.",
+    "buscarNaConversa": "Search this chat…",
+    "buscaVazia": "Nothing found.",
+    "buscaDica": "Type to search the messages.",
+    "digitando": "typing…",
+    "digitandoNomes": "{{nomes}} typing…",
+    "online": "online",
+    "voltarAvisar": "Unmute notifications",
+    "silenciar8h": "8 hours",
+    "silenciar1sem": "1 week",
+    "silenciarSempre": "Always",
+    "silenciarConversa": "Mute chat"
   },
   "compartilhar": {
     "enviarPara": "Send to",
@@ -2472,6 +2492,33 @@
     "apagarTexto": "Delete \"{{nome}}\" with all its messages, photos and audio, for everyone? This cannot be undone.",
     "erroPoucos": "Pick at least 2 people. To talk to just one person, use a private chat.",
     "erroNome": "Give the group a name.",
-    "erroDois": "This group is down to two people. To carry on, use a private chat or add someone else."
+    "erroDois": "This group is down to two people. To carry on, use a private chat or add someone else.",
+    "soAdmins": "Only admins can send messages",
+    "soAdminsSub": "Good for announcement groups: others just read and react",
+    "soAdminsAviso": "Only admins can send messages in this group.",
+    "admin": "Admin",
+    "tornarAdmin": "Make admin",
+    "tirarAdmin": "Remove as admin",
+    "descricaoPlaceholder": "Group description",
+    "adicionarDescricao": "+ Add description"
+  },
+  "enquete": {
+    "titulo": "Poll",
+    "criar": "Create poll",
+    "pergunta": "Question",
+    "perguntaPlaceholder": "E.g. Which day works best?",
+    "opcoes": "Options",
+    "opcaoN": "Option {{n}}",
+    "permitirVarias": "Allow multiple answers",
+    "variasRespostas": "Select one or more",
+    "umaResposta": "Select one",
+    "nenhumVoto": "No votes yet",
+    "verVotos": "View votes ({{n}})",
+    "erroOpcoes": "A poll needs at least 2 options."
+  },
+  "encaminhar": {
+    "titulo": "Forward",
+    "buscar": "Search chats…",
+    "enviado": "Sent to {{destino}}."
   }
 }

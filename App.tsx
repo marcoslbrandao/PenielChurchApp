@@ -36,6 +36,7 @@ import { ThemeProvider, useTheme } from './lib/theme';
 import { AcessoProvider, useAcesso } from './lib/acesso';
 import * as Notifications from 'expo-notifications';
 import { useAuth } from './lib/useAuth';
+import { usePresencaGlobal } from './lib/presenca';
 import { destinoDaNotificacao } from './lib/destinoNotificacao';
 import AvisoDeAtualizacao from './components/AvisoDeAtualizacao';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -253,6 +254,15 @@ function RoteadorDeNotificacoes({ navPronta }: { navPronta: boolean }) {
   return null;
 }
 
+// "online" nas conversas (01/12/2026): presença global enquanto o app está
+// aberto, logado e de membro (lib/presenca.ts).
+function PresencaOnline() {
+  const { user } = useAuth();
+  const { ehMembro } = useAcesso();
+  usePresencaGlobal(user?.id, !!user && ehMembro);
+  return null;
+}
+
 export default function App() {
   useEffect(() => { carregarIdiomaSalvo(); }, []);
 
@@ -300,6 +310,7 @@ export default function App() {
           <RoteadorDeNotificacoes navPronta={navPronta} />
           <AvisoDeAtualizacao />
           <AtualizacaoRapida />
+          <PresencaOnline />
           {RecebeCompartilhamento && (
             <RecebeCompartilhamento
               irParaLogin={() => { if (navigationRef.isReady()) navigationRef.navigate('Auth' as never); }}

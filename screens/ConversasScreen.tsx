@@ -30,6 +30,14 @@ import { supabase } from '../lib/supabase';
 import ChatGeralModal from '../components/ChatGeralModal';
 import { fontePrivada, fonteGrupoConversa, COR_PRIVADA, COR_IGREJA, COR_GRUPO_CONVERSA, BUCKET_PRIVADO } from '../lib/chatFonte';
 import { NovoGrupoModal, DadosDoGrupoModal } from '../components/GrupoConversa';
+import { dadosDoGrupo, urlDaFotoDoGrupo } from '../lib/chatRecursos';
+
+// Foto do grupo (01/12/2026): link assinado do bucket da conversa.
+function FotoDoGrupo({ caminho, estilo }: { caminho: string; estilo: any }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => { let vivo = true; urlDaFotoDoGrupo(caminho).then(u => { if (vivo) setUrl(u); }); return () => { vivo = false; }; }, [caminho]);
+  return url ? <Image source={{ uri: url }} style={[estilo, { backgroundColor: '#ddd' }]} /> : <View style={[estilo, { backgroundColor: COR_GRUPO_CONVERSA, alignItems: 'center', justifyContent: 'center' }]}><Ionicons name="people" size={22} color="#fff" /></View>;
+}
 import { urlDaMidia } from '../lib/chatGeral';
 import {
   minhasConversas, membrosParaConversa, abrirConversa, minhaSituacao, definirMinhaDataNascimento,
@@ -44,10 +52,11 @@ function topoDoModal(insetTop: number) {
   return Platform.OS === 'ios' ? 16 : insetTop + 12;
 }
 
-type Aberta = { conversa_id: string; nome: string; protegida: boolean; grupo?: boolean; membros?: number };
+type Aberta = { conversa_id: string; nome: string; protegida: boolean; grupo?: boolean; membros?: number; outro?: string | null };
 
 const abertaDe = (c: ConversaResumo): Aberta => ({
   conversa_id: c.conversa_id, nome: c.outro_nome, protegida: c.protegida, grupo: !!c.grupo, membros: c.membros ?? 0,
+  outro: c.outro_id,
 });
 
 function iniciais(nome: string) {
@@ -140,6 +149,15 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
   // Grupos de conversa (01/12/2026).
   const [novoGrupoVisivel, setNovoGrupoVisivel] = useState(false);
   const [dadosGrupoVisivel, setDadosGrupoVisivel] = useState(false);
+  // Grupo "só admins enviam" em que eu não sou admin (01/12/2026).
+  const [soLeitura, setSoLeitura] = useState(false);
+  const conferirSoLeitura = useCallback(async (id: string) => {
+    const d = await dadosDoGrupo(id);
+    setSoLeitura(!!d?.so_admins && !d?.sou_admin);
+  }, []);
+  useEffect(() => {
+    if (aberta?.grupo) conferirSoLeitura(aberta.conversa_id); else setSoLeitura(false);
+  }, [aberta?.conversa_id, aberta?.grupo, conferirSoLeitura]);
 
   // Quem eu ia abrir antes de pedir a data de nascimento.
   const pendente = useRef<{ id: string; nome: string } | null>(null);
@@ -173,7 +191,7 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
     setOcupado(false);
     if (r.status === 'ok') {
       setNovaVisivel(false);
-      setAberta({ conversa_id: r.conversa_id, nome, protegida: r.protegida });
+      setAberta({ conversa_id: r.conversa_id, nome, protegida: r.protegida, outro: outroId });
       return;
     }
     if (r.status === 'sem_nascimento') {
@@ -390,7 +408,9 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
           )}
           renderItem={({ item: c }) => (
             <TouchableOpacity style={s.linha} onPress={() => setAberta(abertaDe(c))}>
-              {c.grupo ? (
+              {c.grupo && c.grupo_foto ? (
+                <FotoDoGrupo caminho={c.grupo_foto} estilo={s.avatarIcone} />
+              ) : c.grupo ? (
                 <View style={[s.avatarIcone, { backgroundColor: COR_GRUPO_CONVERSA }]}>
                   <Ionicons name="people" size={22} color="#fff" />
                 </View>
@@ -401,6 +421,7 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={[s.nome, { flexShrink: 1 }]} numberOfLines={1}>{c.outro_nome}</Text>
                   {c.protegida && <Ionicons name="shield-checkmark-outline" size={14} color={COR_PRIVADA} />}
+                  {c.silenciada && <Ionicons name="notifications-off" size={13} color={C.textDim} />}
                 </View>
                 <Text style={[s.previa, c.nao_lidas > 0 && s.previaNova]} numberOfLines={1}>{previa(c)}</Text>
               </View>
@@ -422,8 +443,9 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
           userId={user.id}
           ehAdmin={false}
           fonte={aberta.grupo
-            ? fonteGrupoConversa(t, aberta.conversa_id, aberta.nome, aberta.membros ?? 0)
-            : fontePrivada(t, aberta.conversa_id, aberta.nome, aberta.protegida)}
+            ? { ...fonteGrupoConversa(t, aberta.conversa_id, aberta.nome, aberta.membros ?? 0),
+                somenteLeitura: soLeitura ? t('grupoConversa.soAdminsAviso') : undefined }
+            : fontePrivada(t, aberta.conversa_id, aberta.nome, aberta.protegida, aberta.outro)}
           onClose={() => { setDadosGrupoVisivel(false); setAberta(null); carregar(); }}
           onCabecalho={aberta.grupo ? () => setDadosGrupoVisivel(true) : undefined}
         >
@@ -433,7 +455,7 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
               conversaId={aberta.conversa_id}
               nome={aberta.nome}
               userId={user.id}
-              onFechar={() => setDadosGrupoVisivel(false)}
+              onFechar={() => { setDadosGrupoVisivel(false); conferirSoLeitura(aberta.conversa_id); }}
               onMudou={(nome, membros) => setAberta(a => (a ? { ...a, nome, membros } : a))}
               onSaiu={() => { setDadosGrupoVisivel(false); setTimeout(() => { setAberta(null); carregar(); }, 350); }}
             />

@@ -5,6 +5,12 @@ import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { aplicarSaida, alternarSaida, useSaidaAudio, sensorDeProximidade } from '../lib/saidaAudio';
 import { urlDoAudio, formatarTempo } from '../lib/chatAudio';
 
+// Velocidade do áudio (01/12/2026, como no WhatsApp): 1× → 1,5× → 2×. Fica
+// lembrada entre as mensagens enquanto o app está aberto.
+const VELOCIDADES = [1, 1.5, 2] as const;
+let velocidadeAtual: number = 1;
+const rotuloVelocidade = (v: number) => (v === 1.5 ? '1,5×' : `${v}×`);
+
 // Bolha de mensagem de voz: play/pausa, barra de progresso e tempo.
 //
 // Um áudio por vez no chat inteiro: quem controla é o pai, pelo `ativo`.
@@ -34,6 +40,19 @@ export default function AudioMensagem({
   const [total, setTotal] = useState((duracaoMs ?? 0) / 1000);
   const [erro, setErro] = useState(false);
   const saida = useSaidaAudio();
+  const [veloc, setVeloc] = useState(velocidadeAtual);
+
+  const aplicarVelocidade = (p: AudioPlayer | null, v: number) => {
+    if (!p) return;
+    try { (p as any).setPlaybackRate?.(v, 'high'); } catch { /* binário antigo */ }
+  };
+  const trocarVelocidade = () => {
+    const i = VELOCIDADES.indexOf(veloc as typeof VELOCIDADES[number]);
+    const v = VELOCIDADES[(i + 1) % VELOCIDADES.length];
+    velocidadeAtual = v;
+    setVeloc(v);
+    aplicarVelocidade(playerRef.current, v);
+  };
 
   const soltar = () => {
     const p = playerRef.current;
@@ -85,6 +104,8 @@ export default function AudioMensagem({
         }
       });
       novo.play();
+      aplicarVelocidade(novo, velocidadeAtual);
+      setVeloc(velocidadeAtual);
       setTocando(true);
     } catch {
       setCarregando(false);
@@ -119,6 +140,16 @@ export default function AudioMensagem({
             : formatarTempo(tocando || atual > 0 ? atual : total)}
         </Text>
       </View>
+      {(tocando || atual > 0) && (
+        <TouchableOpacity
+          onPress={trocarVelocidade}
+          hitSlop={8}
+          style={[st.veloc, { borderColor: corTexto }]}
+          accessibilityLabel={`Velocidade ${rotuloVelocidade(veloc)}`}
+        >
+          <Text style={[st.velocTexto, { color: corTexto }]}>{rotuloVelocidade(veloc)}</Text>
+        </TouchableOpacity>
+      )}
       {tocando && (
         // Alto-falante ↔ ouvido, enquanto toca (como no WhatsApp).
         <TouchableOpacity
@@ -140,5 +171,7 @@ const st = StyleSheet.create({
   trilho: { height: 4, borderRadius: 2, overflow: 'hidden' },
   progresso: { height: 4, borderRadius: 2 },
   tempo: { fontSize: 11, fontVariant: ['tabular-nums'] },
+  veloc: { minWidth: 38, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, opacity: 0.9 },
+  velocTexto: { fontSize: 11.5, fontWeight: '800' },
   saida: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', opacity: 0.85 },
 });

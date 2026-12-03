@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   View, Text, StyleSheet, TouchableOpacity, Linking, Animated,
 } from 'react-native';
@@ -11,8 +12,25 @@ interface BirthdayBannerProps {
   mensagem?: string | null;
 }
 
+const CHAVE_FECHADO = 'aniversario_banner_fechado_em';
+
 export default function BirthdayBanner({ birthdays, mensagem }: BirthdayBannerProps) {
-  const [dismissed, setDismissed] = useState(false);
+  // Fechado no X = fica fechado o resto do dia, mesmo fechando e abrindo o
+  // app (antes era só estado de tela e o banner voltava a cada abertura).
+  // Guarda a data de hoje no aparelho; no dia seguinte volta a aparecer.
+  const hoje = new Date().toLocaleDateString('en-CA');
+  const [dismissed, setDismissed] = useState(true); // escondido até ler o aparelho
+  useEffect(() => {
+    let vivo = true;
+    AsyncStorage.getItem(CHAVE_FECHADO)
+      .then(v => { if (vivo) setDismissed(v === hoje); })
+      .catch(() => { if (vivo) setDismissed(false); });
+    return () => { vivo = false; };
+  }, [hoje]);
+  const fechar = () => {
+    setDismissed(true);
+    AsyncStorage.setItem(CHAVE_FECHADO, hoje).catch(() => {});
+  };
 
   if (dismissed || birthdays.length === 0) return null;
 
@@ -50,7 +68,7 @@ export default function BirthdayBanner({ birthdays, mensagem }: BirthdayBannerPr
             <Text style={s.sub}>Não esqueça de parabenizar</Text>
           </View>
         </View>
-        <TouchableOpacity onPress={() => setDismissed(true)} style={s.closeBtn}>
+        <TouchableOpacity onPress={fechar} style={s.closeBtn}>
           <Ionicons name="close" size={16} color="rgba(255,255,255,0.6)" />
         </TouchableOpacity>
       </View>

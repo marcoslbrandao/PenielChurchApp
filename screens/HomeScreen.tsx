@@ -1322,7 +1322,8 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
         <View style={styles.quickGrid}>
           {([
             { key: 'biblia', icone: 'book', cor: '#7C4DFF', label: t('home.quickBiblia'), onPress: () => navigation?.navigate('Biblia') },
-            { key: 'agenda', icone: 'calendar', cor: '#D99A00', label: t('home.quickAgenda'), onPress: () => navigation?.navigate('Agenda') },
+            // Agenda saiu do Acesso rápido (03/12/2026): já está na barra de baixo;
+            // com 4 atalhos os quadrados ficam mais largos e "Calendário" cabe numa linha.
             // Calendário anual da igreja (11/11/2026): abre a Agenda na aba do mês.
             { key: 'calendario', icone: 'calendar-number', cor: '#E64C93', label: t('home.quickCalendario'), onPress: () => navigation?.navigate('Agenda', { aba: 'mes' }) },
             { key: 'oferta', icone: 'heart', cor: '#E84B1A', label: t('home.quickOferta'), onPress: () => navigation?.navigate('Oferta'), destaque: true },
@@ -1343,7 +1344,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
                     color={destaque ? '#fff' : a.cor}
                   />
                 </View>
-                <Text style={[styles.quickTexto, { color: destaque ? a.cor : C.textPrimary }, destaque && { fontWeight: '700' }]}>{a.label}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={[styles.quickTexto, { color: destaque ? a.cor : C.textPrimary }, destaque && { fontWeight: '700' }]}>{a.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -1582,9 +1583,9 @@ function buildStyles(C: PaletaHome) { return StyleSheet.create({
   liveMeta: { fontSize: 11, color: C.textMuted, marginTop: 2 },
   // Quick grid
   quickGrid: { flexDirection: 'row', gap: 8, marginBottom: 16 },
-  quickBtn: { flex: 1, backgroundColor: C.cardBg, borderRadius: 12, padding: 10, alignItems: 'center', gap: 6, borderWidth: 0.5, borderColor: C.cardBorder },
-  quickTexto: { fontSize: 10, fontWeight: '500', color: C.accentText },
-  quickIcone: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  quickBtn: { flex: 1, backgroundColor: C.cardBg, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', gap: 6, borderWidth: 0.5, borderColor: C.cardBorder },
+  quickTexto: { fontSize: 12, fontWeight: '500', color: C.accentText, textAlign: 'center' },
+  quickIcone: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   // Peniel Alive card
   aliveCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#1E0A4A', borderRadius: 16, marginBottom: 16, overflow: 'hidden', borderWidth: 1, borderColor: '#4A1AA8' },
   aliveImage: { width: 70, height: 70 },

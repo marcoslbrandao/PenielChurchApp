@@ -94,7 +94,7 @@ export default function ChatGeralCard({
 
 const s = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 16, borderWidth: 1, padding: 14, marginBottom: 16 },
-  icone: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#25D366', alignItems: 'center', justifyContent: 'center' },
+  icone: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#006E5B', alignItems: 'center', justifyContent: 'center' },
   linhaTopo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titulo: { flex: 1, fontSize: 15.5, fontWeight: '800' },
   hora: { fontSize: 11.5, fontWeight: '600' },

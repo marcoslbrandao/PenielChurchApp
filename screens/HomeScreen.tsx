@@ -701,7 +701,6 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
     return () => anim.stop();
   }, [isLive]);
 
-  const [searchVisible, setSearchVisible] = useState(false);
 
   // ── Tradução ao vivo do culto (Azure Speech, ver traducao_ao_vivo) ────────
   // Só mostra o botão de entrada quando há uma sessão ativa — o serviço no
@@ -1116,13 +1115,10 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
           </View>
         </View>
         <View style={styles.headerIcones}>
-          <TouchableOpacity style={styles.iconeBtn} onPress={() => setSearchVisible(true)}>
-            <Ionicons name="search-outline" size={22} color="rgba(255,255,255,0.7)" />
-          </TouchableOpacity>
           {isLoggedIn && ehMembro && (
             // Conversas privadas + Chat da Igreja (11/11/2026).
             <TouchableOpacity style={styles.iconeBtn} onPress={() => navigation?.navigate('Conversas')} accessibilityLabel={t('conversas.titulo')}>
-              <Ionicons name="chatbubbles-outline" size={22} color="rgba(255,255,255,0.7)" />
+              <Ionicons name="chatbubbles" size={ICONE_HEADER} color={VERDE_HEADER} />
               {conversasNaoLidasN > 0 && (
                 <View style={styles.notifBadge}>
                   <Text style={styles.notifBadgeText}>{conversasNaoLidasN > 9 ? '9+' : conversasNaoLidasN}</Text>
@@ -1131,7 +1127,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
             </TouchableOpacity>
           )}
           <TouchableOpacity style={styles.iconeBtn} onPress={abrirNotificacoes}>
-            <Ionicons name="notifications-outline" size={22} color="rgba(255,255,255,0.7)" />
+            <Ionicons name="notifications" size={ICONE_HEADER} color={VERDE_HEADER} />
             {notifNaoLidas > 0 && (
               <View style={styles.notifBadge}>
                 <Text style={styles.notifBadgeText}>{notifNaoLidas > 9 ? '9+' : notifNaoLidas}</Text>
@@ -1439,7 +1435,6 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
         <View style={{ height: 24 }} />
       </ScrollView>
 
-      <SearchModal visible={searchVisible} onClose={() => setSearchVisible(false)} navigation={navigation} />
 
       {/* ── Notificações (sininho) ─────────────────────────────────────────── */}
       <Modal visible={notifModalVisible} animationType="slide" transparent onRequestClose={() => setNotifModalVisible(false)}>
@@ -1499,6 +1494,12 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
   );
 }
 
+// Header da Home (03/12/2026): a busca saiu e os icones de Conversas e
+// Notificacoes ficaram maiores e no verde do chat (o mesmo do WhatsApp, em
+// lib/chatFonte.ts), para chamarem mais a atencao.
+const ICONE_HEADER = 28;
+const VERDE_HEADER = '#25D366';
+
 function buildStyles(C: PaletaHome) { return StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
   header: { backgroundColor: '#1A1740', paddingBottom: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
@@ -1506,7 +1507,7 @@ function buildStyles(C: PaletaHome) { return StyleSheet.create({
   logo: { width: 48, height: 48, borderRadius: 24 },
   headerSub: { fontSize: 12, color: 'rgba(255,255,255,0.5)' },
   headerTitulo: { fontSize: 18, fontWeight: '500', color: '#fff', marginTop: 2 },
-  headerIcones: { flexDirection: 'row', gap: 10 },
+  headerIcones: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   iconeBtn: { padding: 4, position: 'relative' },
   notifBadge: { position: 'absolute', top: -2, right: -4, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 3, backgroundColor: '#E84B1A', borderWidth: 1, borderColor: '#1A1740', alignItems: 'center', justifyContent: 'center' },
   notifBadgeText: { fontSize: 9, fontWeight: '800', color: '#fff' },

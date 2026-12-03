@@ -6,6 +6,7 @@ import * as Device from 'expo-device';
 import { supabase } from './supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18n from 'i18next';
+import { audioDoChatTocando } from './audioDoChat';
 
 // Preferência de push deste APARELHO. Fica no aparelho, e não no perfil, de
 // propósito: quem tem o app no celular e no tablet pode querer receber só num
@@ -19,7 +20,9 @@ Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowBanner: true,
     shouldShowList: true,
-    shouldPlaySound: true,
+    // Ouvindo um áudio do chat: a notificação chega sem som, para não tomar
+    // o áudio do celular e pausar a mensagem de voz (03/12/2026).
+    shouldPlaySound: !audioDoChatTocando(),
     shouldSetBadge: false,
   }),
 });

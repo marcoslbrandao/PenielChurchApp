@@ -50,6 +50,7 @@ import {
   leituraDosOutros, type Fixada, type Participante,
 } from '../lib/chatRecursos';
 import { encaminhar } from '../lib/encaminhar';
+import { pararAudioDoChat } from '../lib/audioDoChat';
 import { useDigitando, useEstaOnline } from '../lib/presenca';
 import { ArrastarParaResponder, EnqueteCartao, CriarEnqueteModal, EncaminharModal, AnexarFolha, type OpcaoAnexo } from './ChatExtras';
 import { CartaoNaBolha, CriarOracaoModal, CriarEventoModal, EscolherContatoModal, MidiaDoChatModal, FavoritasModal } from './ChatCartoes';
@@ -443,6 +444,10 @@ export default function ChatGeralModal({
 
     return () => { supabase.removeChannel(canal); };
   }, [visible, carregar, fonte]);
+
+  // Chat fechado por qualquer caminho: o áudio que estava tocando para.
+  useEffect(() => { if (!visible) pararAudioDoChat(); }, [visible]);
+  useEffect(() => () => pararAudioDoChat(), []);
 
   const fechar = () => {
     setBuscando(false);

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { aplicarSaida, alternarSaida, useSaidaAudio, sensorDeProximidade } from '../lib/saidaAudio';
 import { urlDoAudio, formatarTempo } from '../lib/chatAudio';
+import { playerDoChat, guardarPlayerDoChat, ehOPlayerAtual, pararAudioDoChat } from '../lib/audioDoChat';
 
 // Velocidade do áudio (01/12/2026, como no WhatsApp): 1× → 1,5× → 2×. Fica
 // lembrada entre as mensagens enquanto o app está aberto.
@@ -33,10 +34,15 @@ export default function AudioMensagem({
    *  Chat da Igreja passa a dele (bucket `chat-geral`). */
   obterUrl?: (caminho: string) => Promise<string>;
 }) {
-  const playerRef = useRef<AudioPlayer | null>(null);
+  // O player mora em lib/audioDoChat (03/12/2026): se esta bolha for montada de
+  // novo (chegou mensagem nova), ela se pendura no áudio que já está tocando.
+  const playerRef = useRef<AudioPlayer | null>(playerDoChat(caminho));
+  const assinatura = useRef<{ remove(): void } | null>(null);
+  const onTerminarRef = useRef(onTerminar);
+  onTerminarRef.current = onTerminar;
   const [carregando, setCarregando] = useState(false);
-  const [tocando, setTocando] = useState(false);
-  const [atual, setAtual] = useState(0);
+  const [tocando, setTocando] = useState(() => { try { return !!playerRef.current?.playing; } catch { return false; } });
+  const [atual, setAtual] = useState(() => { try { return playerRef.current?.currentTime ?? 0; } catch { return 0; } });
   const [total, setTotal] = useState((duracaoMs ?? 0) / 1000);
   const [erro, setErro] = useState(false);
   const saida = useSaidaAudio();
@@ -54,11 +60,30 @@ export default function AudioMensagem({
     aplicarVelocidade(playerRef.current, v);
   };
 
+  const desassinar = () => { try { assinatura.current?.remove(); } catch { /* player já solto */ } assinatura.current = null; };
+
   const soltar = () => {
     const p = playerRef.current;
     playerRef.current = null;
-    if (p) { try { p.pause(); p.remove(); } catch { /* já liberado */ } }
+    desassinar();
+    if (ehOPlayerAtual(p)) pararAudioDoChat();
     setTocando(false);
+  };
+
+  const assinar = (novo: AudioPlayer) => {
+    desassinar();
+    assinatura.current = novo.addListener('playbackStatusUpdate', st => {
+      if (playerRef.current !== novo || !ehOPlayerAtual(novo)) return;
+      if (st.duration > 0) setTotal(st.duration);
+      setAtual(st.currentTime);
+      // Só depois de carregar: antes disso `playing` é false e o ícone piscaria.
+      if (st.isLoaded) { setCarregando(false); setTocando(st.playing); }
+      if (st.didJustFinish) {
+        soltar();
+        setAtual(0);
+        onTerminarRef.current();
+      }
+    });
   };
 
   // Sensor de proximidade só enquanto este áudio toca (encostar no rosto
@@ -69,9 +94,19 @@ export default function AudioMensagem({
     return () => { sensorDeProximidade(false); };
   }, [tocando]);
 
-  // Outro áudio começou (ou o chat fechou): para este.
-  useEffect(() => { if (!ativo) soltar(); }, [ativo]);
-  useEffect(() => () => soltar(), []);
+  // Outro áudio começou (ou o chat fechou): para este. Na primeira vez, se a
+  // bolha nasceu já pendurada num áudio tocando, avisa o pai em vez de parar.
+  const primeira = useRef(true);
+  useEffect(() => {
+    if (primeira.current) {
+      primeira.current = false;
+      if (playerRef.current) { assinar(playerRef.current); if (!ativo) onAtivar(); }
+      return;
+    }
+    if (!ativo && playerRef.current) soltar();
+  }, [ativo]);
+  // Desmontar a bolha NÃO para o áudio (só larga a assinatura).
+  useEffect(() => () => desassinar(), []);
 
   const alternar = async () => {
     const p = playerRef.current;
@@ -91,18 +126,9 @@ export default function AudioMensagem({
       await aplicarSaida();
       const url = await (obterUrl ?? urlDoAudio)(caminho);
       const novo = createAudioPlayer({ uri: url }, { updateInterval: 250 });
+      guardarPlayerDoChat(caminho, novo);
       playerRef.current = novo;
-      novo.addListener('playbackStatusUpdate', st => {
-        if (playerRef.current !== novo) return;
-        if (st.duration > 0) setTotal(st.duration);
-        setAtual(st.currentTime);
-        if (st.isLoaded) setCarregando(false);
-        if (st.didJustFinish) {
-          soltar();
-          setAtual(0);
-          onTerminar();
-        }
-      });
+      assinar(novo);
       novo.play();
       aplicarVelocidade(novo, velocidadeAtual);
       setVeloc(velocidadeAtual);

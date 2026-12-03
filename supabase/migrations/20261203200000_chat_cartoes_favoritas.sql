@@ -252,4 +252,8 @@ end $$;
 
 commit;
 
+-- Avisa a API do Supabase que há funções novas (sem isto o app pode dizer
+-- "Could not find the function ... in the schema cache" por alguns minutos).
+notify pgrst, 'reload schema';
+
 select 'ok: cartoes, favoritas e apagar para mim' as resultado;

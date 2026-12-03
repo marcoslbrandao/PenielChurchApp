@@ -27,7 +27,12 @@ import { membrosParaConversa, type MembroParaConversa } from '../lib/conversas';
 
 type Cores = { text: string; textMuted: string; sheetBg: string; chipBg: string; inputBg: string; bubbleOtherBorder: string };
 
-const COR_ORACAO = '#7B61FF';
+// Oração em amarelo (03/12/2026): o lilás sumia na bolha verde. O botão é
+// sempre cheio e com texto escuro, para ler bem em qualquer bolha e tema.
+const COR_ORACAO = '#F5C842';
+const COR_ORACAO_CLARA = '#FFE9A3';
+const TEXTO_ORACAO = '#3A2E00';
+const COR_TOPO_ORACAO = '#C99700';
 const COR_EVENTO = '#E8590C';
 
 // ── Cartão dentro da bolha ──────────────────────────────────────────────────
@@ -93,12 +98,15 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
     const total = n('orando');
     return (
       <Pressable onLongPress={onLongPress} delayLongPress={300} style={{ minWidth: 230, gap: 8, paddingVertical: 2 }}>
-        {rotulo(t('cartoes.pedidoDeOracao').toUpperCase(), 'heart', COR_ORACAO)}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Ionicons name="heart" size={14} color={COR_ORACAO} />
+          <Text style={{ color: corTexto, fontSize: 11.5, fontWeight: '800', letterSpacing: 0.8 }}>{t('cartoes.pedidoDeOracao').toUpperCase()}</Text>
+        </View>
         <Text style={{ color: corTexto, fontSize: 15, lineHeight: 21 }}>{c.dados.pedido}</Text>
         <TouchableOpacity onPress={() => responder('orando')} onLongPress={onLongPress} activeOpacity={0.8}
-          style={[st.botaoCheio, { backgroundColor: orando ? COR_ORACAO : 'transparent', borderColor: COR_ORACAO }]}>
+          style={[st.botaoCheio, { backgroundColor: orando ? COR_ORACAO : COR_ORACAO_CLARA, borderColor: COR_ORACAO }]}>
           <Text style={{ fontSize: 16 }}>🙏</Text>
-          <Text style={{ color: orando ? '#fff' : COR_ORACAO, fontWeight: '800', fontSize: 14 }}>
+          <Text style={{ color: TEXTO_ORACAO, fontWeight: '800', fontSize: 14 }}>
             {orando ? t('cartoes.voceEstaOrando') : t('cartoes.estouOrando')}
           </Text>
         </TouchableOpacity>
@@ -271,7 +279,7 @@ export function CriarOracaoModal({ visivel, cor, C, onFechar, onCriar }: {
   return (
     <Modal visible={visivel} animationType="slide" onRequestClose={onFechar}>
       <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.sheetBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Topo titulo={t('cartoes.pedidoDeOracao')} cor={COR_ORACAO} onFechar={onFechar} direita={
+        <Topo titulo={t('cartoes.pedidoDeOracao')} cor={COR_TOPO_ORACAO} onFechar={onFechar} direita={
           <TouchableOpacity onPress={criar} disabled={!pode} hitSlop={10}>
             {enviando ? <ActivityIndicator color="#fff" /> : <Ionicons name="send" size={22} color={pode ? '#fff' : 'rgba(255,255,255,0.45)'} />}
           </TouchableOpacity>

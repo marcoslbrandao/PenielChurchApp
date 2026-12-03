@@ -759,7 +759,7 @@ export default function ChatGeralModal({
     ...(podeAnexarArquivo ? [{ id: 'arquivo', icone: 'document-text', cor: '#2B579A', texto: t('chatGeral.arquivoOpcao'), onPress: anexarArquivo }] : []),
     { id: 'enquete', icone: 'stats-chart', cor: '#1DAA61', texto: t('enquete.titulo'), onPress: () => setEnqueteAberta(true) },
     // Cartões (03/12/2026).
-    { id: 'oracao', icone: 'heart', cor: '#7B61FF', texto: t('cartoes.pedidoDeOracao'), onPress: () => setOracaoAberta(true) },
+    { id: 'oracao', icone: 'heart', cor: '#E0A800', texto: t('cartoes.pedidoDeOracao'), onPress: () => setOracaoAberta(true) },
     { id: 'evento', icone: 'calendar', cor: '#E8590C', texto: t('cartoes.evento'), onPress: () => setEventoAberto(true) },
     { id: 'contato', icone: 'person', cor: '#0E9CE5', texto: t('cartoes.contato'), onPress: () => setContatoAberto(true) },
   ];

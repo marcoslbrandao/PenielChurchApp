@@ -1127,7 +1127,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
             </TouchableOpacity>
           )}
           <TouchableOpacity style={styles.iconeBtn} onPress={abrirNotificacoes}>
-            <Ionicons name="notifications" size={ICONE_HEADER} color={VERDE_HEADER} />
+            <Ionicons name="notifications" size={ICONE_HEADER} color="#fff" />
             {notifNaoLidas > 0 && (
               <View style={styles.notifBadge}>
                 <Text style={styles.notifBadgeText}>{notifNaoLidas > 9 ? '9+' : notifNaoLidas}</Text>
@@ -1495,8 +1495,8 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
 }
 
 // Header da Home (03/12/2026): a busca saiu e os icones de Conversas e
-// Notificacoes ficaram maiores e no verde do chat (o mesmo do WhatsApp, em
-// lib/chatFonte.ts), para chamarem mais a atencao.
+// Notificacoes ficaram maiores; o de Conversas no verde do chat (o mesmo do
+// WhatsApp, em lib/chatFonte.ts) e o sino em branco.
 const ICONE_HEADER = 28;
 const VERDE_HEADER = '#25D366';
 

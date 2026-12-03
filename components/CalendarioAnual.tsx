@@ -342,7 +342,11 @@ export default function CalendarioAnual({ modo, C, onAbrirMes, mesInicial }: {
 }) {
   const { t } = useTranslation();
   const nomeCat = useNomeCategoria();
-  const MESES = t('agenda.mesesLongos', { returnObjects: true }) as string[];
+  // No calendário o mês aparece sozinho (título, grade do ano), então com a
+  // primeira letra maiúscula: "Janeiro", não "janeiro" (03/12/2026). Nas datas
+  // por extenso do resto do app ("20 de dezembro") continua minúsculo.
+  const MESES = (t('agenda.mesesLongos', { returnObjects: true }) as string[])
+    .map(m => m.charAt(0).toLocaleUpperCase() + m.slice(1));
   const DIAS = t('calendario.diasCurtos', { returnObjects: true }) as string[];
   const { categorias, datas, editaveis, carregando, atualizando, recarregar } = useCalendario();
   const hoje = isoDoDia(new Date());

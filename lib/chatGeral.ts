@@ -44,6 +44,8 @@ export type MensagemGeral = {
   editada_em?: string | null;
   mencoes?: string[] | null;
   enquete_id?: string | null;
+  /** Cartão (03/12/2026): pedido de oração, evento, versículo ou contato. */
+  cartao_id?: string | null;
 };
 
 export type Reacao = { mensagem_id: string; user_id: string; emoji: string };

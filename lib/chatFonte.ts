@@ -118,6 +118,7 @@ export function deLinha(f: FonteChat, r: any): MensagemGeral {
     editada_em: r.editada_em ?? null,
     mencoes: r.mencoes ?? null,
     enquete_id: r.enquete_id ?? null,
+    cartao_id: r.cartao_id ?? null,
   };
 }
 
@@ -132,6 +133,7 @@ export function paraLinha(f: FonteChat, m: Partial<MensagemGeral>, autorId: stri
   };
   if (m.mencoes?.length) base.mencoes = m.mencoes;
   if (m.enquete_id) base.enquete_id = m.enquete_id;
+  if (m.cartao_id) base.cartao_id = m.cartao_id;
   if (f.tipo === 'grupo') base.grupo = f.grupo;
   const legenda = (m.texto ?? '').trim();
   switch (m.tipo) {

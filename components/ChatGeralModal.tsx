@@ -52,6 +52,17 @@ import {
 import { encaminhar } from '../lib/encaminhar';
 import { useDigitando, useEstaOnline } from '../lib/presenca';
 import { ArrastarParaResponder, EnqueteCartao, CriarEnqueteModal, EncaminharModal, AnexarFolha, type OpcaoAnexo } from './ChatExtras';
+import { CartaoNaBolha, CriarOracaoModal, CriarEventoModal, EscolherContatoModal, MidiaDoChatModal, FavoritasModal } from './ChatCartoes';
+import {
+  criarCartao, textoDoCartao, idsFavoritos, favoritar, desfavoritar, idsOcultos, ocultarParaMim,
+  type TipoCartao, type DadosEvento,
+} from '../lib/chatCartoes';
+import type { MembroParaConversa } from '../lib/conversas';
+import { LeitorModal, versaoPadraoDoIdioma, versoes } from '../screens/BibleScreen';
+import { livrosAT, livrosNT, type Livro } from '../lib/bibliaLivros';
+import type { RefBiblica } from '../lib/referenciasBiblicas';
+
+const TODOS_OS_LIVROS: Livro[] = [...livrosAT, ...livrosNT];
 
 // ─── Chat da Igreja ──────────────────────────────────────────────────────────
 // O chat geral dos membros, aberto pelo card da Home. Funciona como o WhatsApp:
@@ -160,7 +171,7 @@ export default function ChatGeralModal({
    *  do Modal: dois Modals irmãos trocando juntos travam no iPhone. */
   children?: React.ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { isDark } = useTheme();
   const fonte = useMemo(() => fonteProp ?? fonteIgreja(t), [fonteProp, t]);
   // A cor do chat (verde WhatsApp na Igreja, a cor do grupo, a da Banda).
@@ -214,6 +225,16 @@ export default function ChatGeralModal({
   const [anexarAberto, setAnexarAberto] = useState(false);
   const [silenciarAberto, setSilenciarAberto] = useState(false);
   const [enqueteAberta, setEnqueteAberta] = useState(false);
+  // Cartões, favoritas, "só para mim", mídia da conversa (03/12/2026).
+  const [oracaoAberta, setOracaoAberta] = useState(false);
+  const [eventoAberto, setEventoAberto] = useState(false);
+  const [contatoAberto, setContatoAberto] = useState(false);
+  const [midiaAberta, setMidiaAberta] = useState(false);
+  const [favoritasAberta, setFavoritasAberta] = useState(false);
+  const [maisAberto, setMaisAberto] = useState(false);
+  const [estrelas, setEstrelas] = useState<Set<string>>(new Set());
+  const [ocultas, setOcultas] = useState<Set<string>>(new Set());
+  const [leitura, setLeitura] = useState<{ livro: Livro; cap: number; versos: number[]; versao?: string } | null>(null);
   const [participantes, setParticipantes] = useState<Participante[]>([]);
   const mencionados = useRef(new Map<string, string>());
   const [lidoAte, setLidoAte] = useState<string | null>(null);
@@ -362,6 +383,8 @@ export default function ChatGeralModal({
     possoModerar(k).then(setModeraChat);
     estaSilenciado(k, userId).then(setMudo);
     if (fonte.conversa) leituraDosOutros(fonte.conversa).then(setLidoAte);
+    idsFavoritos(k).then(setEstrelas);
+    idsOcultos().then(setOcultas);
   }, [ehAdmin, fonte, userId]);
 
   // Tiques ✓✓: confere de tempos em tempos se o outro (ou todos) já leram.
@@ -439,6 +462,7 @@ export default function ChatGeralModal({
     const q = buscando ? termo.trim().toLowerCase() : '';
     for (const m of mensagens) {
       if (mod.bloqueados.has(m.autor_id)) continue;
+      if (ocultas.has(m.id)) continue;
       if (q && !(`${m.texto ?? ''} ${m.midia_nome ?? ''} ${m.autor_nome}`.toLowerCase().includes(q))) continue;
       const dia = chaveDoDia(m.created_at);
       if (dia !== diaAnterior) {
@@ -448,7 +472,7 @@ export default function ChatGeralModal({
       asc.push({ tipo: 'msg', id: m.id, msg: m });
     }
     return asc.reverse();
-  }, [mensagens, t, mod.bloqueados, buscando, termo]);
+  }, [mensagens, t, mod.bloqueados, buscando, termo, ocultas]);
 
   const porId = useMemo(() => {
     const mapa = new Map<string, MensagemGeral>();
@@ -734,6 +758,10 @@ export default function ChatGeralModal({
     // Só nos binários com o seletor de arquivos (1.5.0+).
     ...(podeAnexarArquivo ? [{ id: 'arquivo', icone: 'document-text', cor: '#2B579A', texto: t('chatGeral.arquivoOpcao'), onPress: anexarArquivo }] : []),
     { id: 'enquete', icone: 'stats-chart', cor: '#1DAA61', texto: t('enquete.titulo'), onPress: () => setEnqueteAberta(true) },
+    // Cartões (03/12/2026).
+    { id: 'oracao', icone: 'heart', cor: '#7B61FF', texto: t('cartoes.pedidoDeOracao'), onPress: () => setOracaoAberta(true) },
+    { id: 'evento', icone: 'calendar', cor: '#E8590C', texto: t('cartoes.evento'), onPress: () => setEventoAberto(true) },
+    { id: 'contato', icone: 'person', cor: '#0E9CE5', texto: t('cartoes.contato'), onPress: () => setContatoAberto(true) },
   ];
 
   const enviarGravacao = async (uri: string, duracaoMs: number) => {
@@ -774,8 +802,9 @@ export default function ChatGeralModal({
     setMenuDe(null);
     Alert.alert(t('chatGeral.apagarTitulo'), t('chatGeral.apagarTexto'), [
       { text: t('common.cancelar'), style: 'cancel' },
+      { text: t('cartoes.apagarSoParaMim'), onPress: () => apagarSoParaMim(msg) },
       {
-        text: t('chatGeral.apagar'), style: 'destructive', onPress: async () => {
+        text: t('cartoes.apagarParaTodos'), style: 'destructive', onPress: async () => {
           const ok = await apagarLinha(fonte.tabela, msg.id);
           if (!ok) return;
           setMensagens(prev => prev.filter(m => m.id !== msg.id));
@@ -884,6 +913,54 @@ export default function ChatGeralModal({
     }
   };
 
+  // ── Cartões (03/12/2026) ──────────────────────────────────────────────────
+  const enviarCartao = async (tipo: TipoCartao, dados: any, textoChecado: string): Promise<boolean> => {
+    if (barrarSeOfensivo(textoChecado, t)) return false;
+    try {
+      const id = await criarCartao(chave, tipo, dados);
+      await inserir({ tipo: 'texto', texto: textoDoCartao(tipo, dados).slice(0, 2000), cartao_id: id });
+      return true;
+    } catch (e: any) {
+      const traduzido = erroDaConversa(t, e?.message);
+      Alert.alert(t('chatGeral.erroEnviar'), traduzido ?? e?.message ?? t('chatGeral.erroEnviarTexto'));
+      return false;
+    }
+  };
+  const enviarOracao = (pedido: string) => enviarCartao('oracao', { pedido }, pedido);
+  const enviarEvento = (d: DadosEvento) => enviarCartao('evento', d, `${d.titulo} ${d.local ?? ''}`);
+  const enviarContato = (m: MembroParaConversa) => enviarCartao('contato', { user_id: m.user_id, nome: m.nome }, '');
+
+  const abrirVersiculoDoCartao = (d: any) => {
+    const livro = TODOS_OS_LIVROS.find(l => l.slug === d.livro);
+    if (!livro) return;
+    setLeitura({ livro, cap: Number(d.capitulo) || 1, versos: d.versiculos ?? (d.versiculo ? [Number(d.versiculo)] : []), versao: d.versao });
+  };
+  const abrirReferencia = (r: RefBiblica) => {
+    const livro = TODOS_OS_LIVROS[r.livro];
+    if (livro) setLeitura({ livro, cap: r.capitulo, versos: r.versos });
+  };
+  const irParaFora = (rota: string, params: any) => {
+    if (!navigation) return;
+    fechar();
+    setTimeout(() => navigation.navigate(rota, params), 350);
+  };
+
+  // ── Favoritas e "só para mim" ─────────────────────────────────────────────
+  const alternarEstrela = async (msg: MensagemGeral) => {
+    setMenuDe(null);
+    if (estrelas.has(msg.id)) {
+      if (await desfavoritar(msg.id, userId)) setEstrelas(prev => { const n = new Set(prev); n.delete(msg.id); return n; });
+    } else if (await favoritar(chave, msg, resumo(msg), userId)) {
+      setEstrelas(prev => new Set(prev).add(msg.id));
+    } else {
+      Alert.alert(t('common.erro'), t('chatGeral.erroEnviarTexto'));
+    }
+  };
+  const apagarSoParaMim = async (msg: MensagemGeral) => {
+    if (await ocultarParaMim(msg.id, userId)) setOcultas(prev => new Set(prev).add(msg.id));
+    else Alert.alert(t('common.erro'), t('chatGeral.erroEnviarTexto'));
+  };
+
   const escolherSilencio = async (horas: number | null | false) => {
     const ok = await silenciar(chave, userId, horas);
     if (ok) setMudo(horas !== false);
@@ -929,11 +1006,12 @@ export default function ChatGeralModal({
 
     const lida = comTiques && minha && !!lidoAte && new Date(lidoAte).getTime() >= new Date(m.created_at).getTime();
     const ehEnquete = !!m.enquete_id;
+    const ehCartao = !!m.cartao_id;
 
     return (
       <ArrastarParaResponder ativo={!euSilenciado && !buscando} cor={COR} onResponder={() => responder(m)}>
       <View style={[cs.bubbleRow, minha && cs.bubbleRowMine]}>
-        <View style={{ maxWidth: ehEnquete ? '88%' : '80%', alignItems: minha ? 'flex-end' : 'flex-start' }}>
+        <View style={{ maxWidth: ehEnquete || ehCartao ? '88%' : '80%', alignItems: minha ? 'flex-end' : 'flex-start' }}>
           <Pressable
             onLongPress={() => { Keyboard.dismiss(); setMenuDe(m); }}
             delayLongPress={300}
@@ -1033,6 +1111,21 @@ export default function ChatGeralModal({
                 corTrilho={minha ? MB.trilho : C.bubbleOtherBorder}
                 onLongPress={() => setMenuDe(m)}
               />
+            ) : ehCartao ? (
+              <CartaoNaBolha
+                id={m.cartao_id!}
+                cor={minha && whatsapp && !isDark ? '#00A884' : (minha ? MB.progresso : COR)}
+                corTexto={corTexto}
+                corSuave={minha ? MB.suave : C.textMuted}
+                corTrilho={minha ? MB.trilho : C.bubbleOtherBorder}
+                onLongPress={() => setMenuDe(m)}
+                onAbrirVersiculo={abrirVersiculoDoCartao}
+                onAbrirContato={navigation ? (id, nome) => {
+                  if (id === userId) return;
+                  irParaFora('Conversas', { abrirCom: id, nome, em: Date.now() });
+                } : undefined}
+                onVerAgenda={navigation ? id => irParaFora('Evento', { id }) : undefined}
+              />
             ) : !!m.texto && (
               <View style={ehFoto ? { paddingHorizontal: 8, paddingTop: 6 } : undefined}>
                 <TextoComLinks
@@ -1040,12 +1133,16 @@ export default function ChatGeralModal({
                   style={[cs.bubbleText, { color: corTexto }]}
                   corLink={minha ? MB.link : COR}
                   onLongPress={() => setMenuDe(m)}
+                  onReferencia={abrirReferencia}
                 />
               </View>
             )}
-            {m.tipo === 'texto' && !soLinkDeImagem(m.texto) && <PreviaLink texto={m.texto} minha={minha} C={C} />}
+            {m.tipo === 'texto' && !ehCartao && !soLinkDeImagem(m.texto) && <PreviaLink texto={m.texto} minha={minha} C={C} />}
 
             <View style={[cs.horaLinha, ehFoto && { paddingHorizontal: 8, paddingBottom: 4 }]}>
+              {estrelas.has(m.id) && (
+                <Ionicons name="star" size={11} color={minha && !ehFigurinha ? MB.hora : C.textMuted} style={{ marginRight: 3 }} />
+              )}
               {!!m.editada_em && (
                 <Text style={[cs.hora, { marginTop: 0, color: minha && !ehFigurinha ? MB.hora : C.textMuted }]}>{t('chatGeral.editada')} · </Text>
               )}
@@ -1134,13 +1231,11 @@ export default function ChatGeralModal({
               <Ionicons name={mudo ? 'notifications-off' : 'notifications-outline'} size={21} color="rgba(255,255,255,0.9)" />
             </TouchableOpacity>
           )}
-          {buscando ? null : onCabecalho ? (
-            <TouchableOpacity onPress={onCabecalho} hitSlop={10} style={cs.headerBtn}>
-              <Ionicons name="people-outline" size={22} color="rgba(255,255,255,0.9)" />
-            </TouchableOpacity>
-          ) : (
-            <TouchableOpacity onPress={() => Alert.alert(fonte.titulo, fonte.aviso ?? t('chatGeral.aviso15dias'))} hitSlop={10} style={cs.headerBtn}>
-              <Ionicons name="information-circle-outline" size={22} color="rgba(255,255,255,0.8)" />
+          {/* ⋮ (03/12/2026): mídia, links e docs; favoritas; dados do grupo; sobre. */}
+          {!buscando && (
+            <TouchableOpacity onPress={() => { Keyboard.dismiss(); setMaisAberto(true); }} hitSlop={10} style={cs.headerBtn}
+              accessibilityLabel={t('cartoes.maisOpcoes')}>
+              <Ionicons name="ellipsis-vertical" size={20} color="rgba(255,255,255,0.9)" />
             </TouchableOpacity>
           )}
         </View>
@@ -1373,6 +1468,33 @@ export default function ChatGeralModal({
           ]}
         />
         <CriarEnqueteModal visivel={enqueteAberta} cor={COR} C={C} onFechar={() => setEnqueteAberta(false)} onCriar={enviarEnquete} />
+        <CriarOracaoModal visivel={oracaoAberta} cor={COR} C={C} onFechar={() => setOracaoAberta(false)} onCriar={enviarOracao} />
+        <CriarEventoModal visivel={eventoAberto} cor={COR} C={C} onFechar={() => setEventoAberto(false)} onCriar={enviarEvento} />
+        <EscolherContatoModal visivel={contatoAberto} cor={COR} C={C} onFechar={() => setContatoAberto(false)} onEscolher={enviarContato} />
+        <MidiaDoChatModal visivel={midiaAberta} fonte={fonte} cor={(cs.header.backgroundColor as string) || COR} C={C}
+          onFechar={() => setMidiaAberta(false)} onIrPara={irParaMensagem} />
+        <FavoritasModal visivel={favoritasAberta} chave={chave} cor={(cs.header.backgroundColor as string) || COR} C={C}
+          onFechar={() => setFavoritasAberta(false)} onIrPara={irParaMensagem}
+          onRemover={async id => { if (await desfavoritar(id, userId)) setEstrelas(prev => { const n = new Set(prev); n.delete(id); return n; }); }} />
+        <AnexarFolha
+          visivel={maisAberto}
+          C={C}
+          onFechar={() => setMaisAberto(false)}
+          opcoes={[
+            { id: 'midia', icone: 'images', cor: '#7B61FF', texto: t('cartoes.midiaLinksDocs'), onPress: () => setMidiaAberta(true) },
+            { id: 'favoritas', icone: 'star', cor: '#F5B800', texto: t('cartoes.favoritas'), onPress: () => setFavoritasAberta(true) },
+            ...(onCabecalho ? [{ id: 'grupo', icone: 'people', cor: '#1F8A70', texto: t('cartoes.dadosDoGrupo'), onPress: onCabecalho }] : []),
+            { id: 'sobre', icone: 'information-circle', cor: '#8696A0', texto: t('cartoes.sobreEsteChat'),
+              onPress: () => Alert.alert(fonte.titulo, fonte.aviso ?? t('chatGeral.aviso15dias')) },
+          ]}
+        />
+        <LeitorModal
+          livro={leitura?.livro ?? null}
+          versao={(leitura?.versao && versoes.find(v => v.sigla === leitura.versao)) || versaoPadraoDoIdioma(i18n.language)}
+          capInicial={leitura?.cap}
+          destaque={leitura?.versos}
+          onClose={() => setLeitura(null)}
+        />
         <EncaminharModal
           visivel={!!encaminhando}
           userId={userId}
@@ -1405,10 +1527,13 @@ export default function ChatGeralModal({
                 {!euSilenciado && (
                   <ItemMenu icone="arrow-undo-outline" texto={t('chatGeral.responder')} cor={C.text} onPress={() => responder(menuDe)} />
                 )}
+                <ItemMenu icone={estrelas.has(menuDe.id) ? 'star' : 'star-outline'}
+                  texto={estrelas.has(menuDe.id) ? t('cartoes.desfavoritar') : t('cartoes.favoritar')}
+                  cor={C.text} onPress={() => alternarEstrela(menuDe)} />
                 {menuDe.tipo === 'texto' && !menuDe.enquete_id && (
                   <ItemMenu icone="copy-outline" texto={t('chatGeral.copiar')} cor={C.text} onPress={() => copiar(menuDe)} />
                 )}
-                {menuDe.autor_id === userId && menuDe.tipo === 'texto' && !menuDe.enquete_id && aindaPodeEditar(menuDe.created_at) && !euSilenciado && (
+                {menuDe.autor_id === userId && menuDe.tipo === 'texto' && !menuDe.enquete_id && !menuDe.cartao_id && aindaPodeEditar(menuDe.created_at) && !euSilenciado && (
                   <ItemMenu icone="pencil-outline" texto={t('chatGeral.editar')} cor={C.text} onPress={() => comecarEdicao(menuDe)} />
                 )}
                 {!menuDe.enquete_id && (
@@ -1428,8 +1553,11 @@ export default function ChatGeralModal({
                   cor={C.text}
                   onPress={() => abrirInfo(menuDe)}
                 />
-                {podeApagar(menuDe) && (
+                {podeApagar(menuDe) ? (
                   <ItemMenu icone="trash-outline" texto={t('chatGeral.apagar')} cor="#E84B1A" onPress={() => apagar(menuDe)} />
+                ) : (
+                  <ItemMenu icone="eye-off-outline" texto={t('cartoes.apagarSoParaMim')} cor="#E84B1A"
+                    onPress={() => { const m = menuDe; setMenuDe(null); apagarSoParaMim(m); }} />
                 )}
                 {/* Denunciar e Bloquear voltaram (17/10/2026): exigência da
                     diretriz 1.2 da Apple. Apagar continua só autor e admin. */}

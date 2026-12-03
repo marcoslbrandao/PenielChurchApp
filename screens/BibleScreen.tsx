@@ -8,6 +8,9 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/useAuth';
 import { useVersiculoDoDia, parseReferencia, getTextoVersiculo, getReferenciaVersiculo, getVersaoVersiculo } from '../lib/versiculoDoDia';
 import { linhaCompartilharApp } from '../lib/appLinks';
+import { useAcesso } from '../lib/acesso';
+import { EncaminharModal } from '../components/ChatExtras';
+import { enviarCartaoPara } from '../lib/chatCartoes';
 import { livrosAT, livrosNT, Livro } from '../lib/bibliaLivros';
 import { useTheme } from '../lib/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -155,6 +158,9 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose }: {
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { ehMembro } = useAcesso();
+  // "Enviar para um chat" (03/12/2026): o trecho vai como cartão de versículo.
+  const [enviarParaChat, setEnviarParaChat] = useState(false);
   const [capitulo, setCapitulo] = useState(capInicial ?? 1);
   const [versos, setVersos] = useState<Verso[]>([]);
   const [loading, setLoading] = useState(false);
@@ -358,7 +364,16 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose }: {
               const selecionados = versos.filter(v => versiculosSelecionados.includes(v.verse));
               const texto = selecionados.map(v => `${v.verse}. ${v.text.trim()}`).join('\n');
               const refVersos = formatarReferenciaVersos(versiculosSelecionados);
-              Share.share({ message: `${nomeExibido} ${capitulo}:${refVersos}\n\n${texto}\n\n— ${versao.sigla}\n\n${linhaCompartilharApp()}` });
+              const compartilhar = () => Share.share({ message: `${nomeExibido} ${capitulo}:${refVersos}\n\n${texto}\n\n— ${versao.sigla}\n\n${linhaCompartilharApp()}` });
+              if (user && ehMembro) {
+                Alert.alert(`${nomeExibido} ${capitulo}:${refVersos}`, undefined, [
+                  { text: t('cartoes.enviarParaChat'), onPress: () => setEnviarParaChat(true) },
+                  { text: t('cartoes.compartilharFora'), onPress: compartilhar },
+                  { text: t('common.cancelar'), style: 'cancel' },
+                ]);
+              } else {
+                compartilhar();
+              }
             } else {
               const texto = versos.map(v => `${v.verse}. ${v.text.trim()}`).join('\n');
               Share.share({ message: `${nomeExibido} ${capitulo}\n\n${texto}\n\n— ${versao.sigla}\n\n${linhaCompartilharApp()}` });
@@ -453,6 +468,25 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose }: {
           <View style={{ height: 40 }} />
         </ScrollView>
       </View>
+        {!!user && (
+          <EncaminharModal
+            visivel={enviarParaChat}
+            userId={user.id}
+            cor="#F5C842"
+            C={{ text: '#fff', textMuted: 'rgba(255,255,255,0.6)', sheetBg: '#1A1740', chipBg: 'rgba(255,255,255,0.08)',
+              inputBg: 'rgba(255,255,255,0.08)', bubbleOtherBorder: 'rgba(255,255,255,0.12)' }}
+            onFechar={() => setEnviarParaChat(false)}
+            onEscolher={async d => {
+              const nums = [...versiculosSelecionados].sort((a, b) => a - b);
+              const sel = versos.filter(v => nums.includes(v.verse));
+              const texto = sel.length === 1 ? sel[0].text.trim() : sel.map(v => `${v.verse}. ${v.text.trim()}`).join('\n');
+              await enviarCartaoPara(t, d.fonte, 'versiculo', {
+                ref: `${nomeExibido} ${capitulo}:${formatarReferenciaVersos(nums)}`, texto, versao: versao.sigla,
+                livro: livro.slug, capitulo, versiculo: nums[0], versiculos: nums,
+              }, user.id, '');
+            }}
+          />
+        )}
     </Modal>
   );
 }

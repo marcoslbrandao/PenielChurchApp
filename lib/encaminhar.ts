@@ -13,6 +13,7 @@ import { enviarArquivo, urlDaMidia, apagarMidia, type MensagemGeral } from './ch
 import { type FonteChat, fonteIgreja, fonteGrupo, fonteBanda, fontePrivada, fonteGrupoConversa, paraLinha, COR_IGREJA, COR_GRUPO_CONVERSA, COR_PRIVADA } from './chatFonte';
 import { minhasConversas } from './conversas';
 import { erroDaConversa } from './conversas';
+import { lerCartao, enviarCartaoPara } from './chatCartoes';
 
 export type DestinoEncaminhar = { id: string; nome: string; icone: string; cor: string; fonte: FonteChat };
 
@@ -78,6 +79,12 @@ export async function encaminhar(o: {
   t: TFunction; msg: MensagemGeral; origem: FonteChat; destino: FonteChat; userId: string; autorNome: string;
 }): Promise<void> {
   const { msg, origem, destino, userId, autorNome } = o;
+  // Cartão (oração, evento, versículo, contato): um cartão novo no destino,
+  // com as respostas zeradas (03/12/2026).
+  if (msg.cartao_id) {
+    const c = await lerCartao(msg.cartao_id);
+    if (c) { await enviarCartaoPara(o.t, destino, c.tipo, c.dados, userId, autorNome); return; }
+  }
   const base: Partial<MensagemGeral> = { tipo: msg.tipo, texto: msg.texto ?? '', resposta_a: null };
   let novoCaminho: string | null = null;
 

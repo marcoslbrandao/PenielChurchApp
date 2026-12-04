@@ -88,6 +88,10 @@ Deno.serve(async (req) => {
       corpo = `"${record.versiculo}" — ${record.referencia}`;
       tipo = 'devocional';
     } else if (table === 'shorts_videos') {
+      // Shorts sincronizados das playlists do canal (04/12/2026): sem push.
+      if (record.origem === 'playlist') {
+        return new Response(JSON.stringify({ message: 'Short sincronizado do YouTube: sem push.' }), { status: 200 });
+      }
       titulo = record.grupo ? '🎬 Novo vídeo do grupo' : '🎬 Novo Short no Mídia';
       corpo = String(record.titulo ?? '').slice(0, 140);
       tipo = 'short';

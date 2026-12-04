@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   Linking, StatusBar, Image, ActivityIndicator, RefreshControl, Alert,
@@ -127,7 +127,8 @@ export default function MidiaScreen() {
     // cada abertura da aba — era o que esgotava a cota no domingo e derrubava
     // o "Ao vivo" da Home. Agora 1–2 unidades; ver lib/youtubeCanal.ts.
     // Se falhar, mantém a lista que já estava na tela.
-    const lista = await videosRecentes(10);
+    // 15 (o máximo do RSS): os Shorts saem da lista abaixo, sobram ~10.
+    const lista = await videosRecentes(15);
     if (lista) {
       setVideos(lista.map(v => ({
         id: v.videoId,
@@ -141,6 +142,14 @@ export default function MidiaScreen() {
     setLoadingVideos(false);
     setRefreshing(false);
   }, []);
+
+  // Shorts aparecem em Mídia › Shorts (inclusive os cortes do culto, que a
+  // função shorts-sincronizar traz das playlists do canal, 04/12/2026). Em
+  // Vídeos ficam só os vídeos normais, sem repetir os Shorts.
+  const videosSemShorts = useMemo(() => {
+    const idsShorts = new Set(shorts.map(sh => (sh.plataforma === 'youtube' ? extractYoutubeId(sh.url) : null)).filter(Boolean));
+    return videos.filter(v => !idsShorts.has(v.videoId)).slice(0, 10);
+  }, [videos, shorts]);
 
   // ── Busca avisos do Supabase ─────────────────────────────────────────────────
   // Sem filtro de grupo de propósito: a RLS de `avisos` já devolve os avisos
@@ -254,7 +263,7 @@ export default function MidiaScreen() {
               <ActivityIndicator color={C.primary} size="large" />
               <Text style={s.loadingText}>{t('midia.carregandoVideos')}</Text>
             </View>
-          ) : videos.length === 0 ? (
+          ) : videosSemShorts.length === 0 ? (
             <View style={s.emptyWrap}>
               <Ionicons name="logo-youtube" size={48} color={C.textDim} />
               <Text style={s.emptyTitle}>{t('midia.nenhumVideoEncontrado')}</Text>
@@ -264,7 +273,7 @@ export default function MidiaScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            videos.map(video => (
+            videosSemShorts.map(video => (
               <TouchableOpacity
                 key={video.id}
                 style={s.videoCard}

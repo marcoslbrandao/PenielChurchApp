@@ -286,7 +286,7 @@ function EditorShort({ item, cor, onVoltar, onVer, onFeito }: {
   };
   const [subtitulo, setSubtitulo] = useState(item.subtitulo ?? '');
   const [legendas, setLegendas] = useState(item.legendas ?? true);
-  const [arte, setArte] = useState<'faixa' | 'limpa'>(item.arte ?? 'faixa');
+  const arte: 'faixa' | 'limpa' = 'limpa';
   const [ok, setOk] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const travado = item.status === 'aprovado' || item.status === 'processando';
@@ -366,15 +366,8 @@ function EditorShort({ item, cor, onVoltar, onVer, onFeito }: {
       <TextInput style={[st.campo, { color: C.text, borderColor: C.border }]} value={subtitulo} onChangeText={setSubtitulo} maxLength={90} editable={!travado}
         placeholder={t('shorts.subtituloEx')} placeholderTextColor={C.textDim} />
 
-      <Text style={[st.rotulo, { color: C.textMuted }]}>{t('shorts.arte')}</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {(['faixa', 'limpa'] as const).map(a => (
-          <TouchableOpacity key={a} disabled={travado} onPress={() => setArte(a)}
-            style={[st.chip, { borderColor: cor + '66', backgroundColor: arte === a ? cor : 'transparent' }]}>
-            <Text style={{ color: arte === a ? '#fff' : C.text, fontWeight: '700', fontSize: 12.5 }}>{t(`shorts.arte_${a}`)}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      {/* 04/12/2026: sem arte no vídeo (sem faixa colorida nem título no topo) —
+          o YouTube já mostra o título embaixo. O vídeo sai só com a legenda. */}
       <View style={st.linhaSwitch}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: C.text, fontWeight: '700' }}>{t('shorts.legendas')}</Text>

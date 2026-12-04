@@ -10,8 +10,8 @@ Shorts dos grupos (Peniel Church App, 12/11/2026) — roda no GitHub Actions.
      desfocado em cima e embaixo;
    - mais de 3 min → mantém o formato (vídeo normal), até 1080p.
 3. Legenda automática (faster-whisper, modelo "small") gravada no vídeo.
-4. Arte "faixa": faixa na cor do grupo com o título (e subtítulo) no alto e
-   "Peniel Church · Grupo" embaixo. Arte "limpa": só a legenda.
+4. Sem arte (04/12/2026): o vídeo sai limpo, só com a legenda (menor). O
+   título vai só no YouTube, que já mostra embaixo do vídeo.
 5. Sobe para o YouTube (com #Shorts quando é Short) e põe na playlist do grupo.
 6. Avisa o app (concluir) — ou o erro.
 """
@@ -90,7 +90,7 @@ def legenda_srt(video: str, srt: str):
             if not texto:
                 continue
             n += 1
-            linhas = textwrap.wrap(texto, 38)[:2]
+            linhas = textwrap.wrap(texto, 32)[:2]
             f.write(f'{n}\n{ts(seg.start)} --> {ts(seg.end)}\n' + '\n'.join(linhas) + '\n\n')
     return n
 
@@ -116,7 +116,10 @@ def montar(entrada: str, saida: str, v: dict, info: dict, srt: str | None):
         W = None
     filtros = [base]
     atual = 'v0'
-    if v.get('arte', 'faixa') == 'faixa':
+    # 04/12/2026 (Marcos): sem faixa colorida, sem título no topo e sem rodapé —
+    # o YouTube já mostra o título embaixo. Vale também para app antigo que
+    # ainda mande arte='faixa'.
+    if False:
         tam = 64 if short else 48
         linhas = textwrap.wrap(v['titulo'] or '', 24 if short else 40)[:3]
         for i, linha in enumerate(linhas):
@@ -143,7 +146,7 @@ def montar(entrada: str, saida: str, v: dict, info: dict, srt: str | None):
         filtros.append(','.join(partes) + '[v1]')
         atual = 'v1'
     if srt:
-        estilo = ('FontName=DejaVu Sans,Bold=1,FontSize=' + ('9' if short else '14') + ',PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,'
+        estilo = ('FontName=DejaVu Sans,Bold=1,FontSize=' + ('6.5' if short else '11') + ',PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,'
                   'BackColour=&H99000000,BorderStyle=4,Outline=0,Shadow=0,Alignment=2,MarginV=' + ('55' if short else '22'))
         filtros.append(f"[{atual}]subtitles='{esc(srt)}':force_style='{estilo}'[v2]")
         atual = 'v2'

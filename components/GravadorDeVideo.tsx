@@ -12,6 +12,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
+import { requireOptionalNativeModule } from 'expo-modules-core';
+
+// Tela sempre acesa enquanto a câmera está aberta (04/12/2026): se a tela
+// apagar no meio, a gravação para. Usa o módulo nativo do expo-keep-awake (já
+// vem com o Expo); em app antigo sem o módulo, simplesmente não faz nada.
+const KeepAwake = requireOptionalNativeModule<{ activate(tag: string): Promise<void>; deactivate(tag: string): Promise<void> }>('ExpoKeepAwake');
+const TAG_TELA = 'peniel-gravador-short';
 
 const BITRATE = 2_500_000;
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -43,6 +50,12 @@ export default function GravadorDeVideo({ visivel, maxSegundos, onFechar, onGrav
         onFechar();
       }
     })();
+  }, [visivel]);
+
+  useEffect(() => {
+    if (!visivel || !KeepAwake) return;
+    KeepAwake.activate(TAG_TELA).catch(() => {});
+    return () => { KeepAwake.deactivate(TAG_TELA).catch(() => {}); };
   }, [visivel]);
 
   useEffect(() => {

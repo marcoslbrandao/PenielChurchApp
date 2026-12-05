@@ -41,6 +41,7 @@ import { destinoDaNotificacao } from './lib/destinoNotificacao';
 import AvisoDeAtualizacao from './components/AvisoDeAtualizacao';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import AtualizacaoRapida from './components/AtualizacaoRapida';
+import { travarEmRetrato } from './lib/orientacao';
 
 const Tab = createBottomTabNavigator();
 const Stack = createNativeStackNavigator();
@@ -265,6 +266,8 @@ function PresencaOnline() {
 
 export default function App() {
   useEffect(() => { carregarIdiomaSalvo(); }, []);
+  // O nativo aceita paisagem (por causa do vídeo); o app fica em retrato.
+  useEffect(() => { travarEmRetrato(); }, []);
 
   // O pedido de "abrir a tela de nova senha" fica GUARDADO até a navegação
   // existir. Era exatamente isso que faltava: no arranque a frio o link chegava

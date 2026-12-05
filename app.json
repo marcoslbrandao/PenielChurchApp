@@ -3,15 +3,15 @@
     "name": "Peniel Church",
     "slug": "PenielChurchApp",
     "scheme": "penielchurch",
-    "version": "1.6.0",
-    "runtimeVersion": "1.6.0",
+    "version": "1.7.0",
+    "runtimeVersion": "1.7.0",
     "updates": {
       "url": "https://u.expo.dev/f53e9e07-9556-4ea8-80e0-da4487b38e56",
       "requestHeaders": {
         "expo-channel-name": "production"
       }
     },
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
@@ -75,6 +75,12 @@
         }
       ],
       "expo-font",
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "PORTRAIT_UP"
+        }
+      ],
       [
         "@stripe/stripe-react-native",
         {

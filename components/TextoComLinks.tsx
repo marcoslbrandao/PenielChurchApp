@@ -8,8 +8,33 @@ import { segmentarReferencias, type RefBiblica } from '../lib/referenciasBiblica
 // Instagram, YouTube, Spotify, WhatsApp etc. abrem direto no app da pessoa
 // quando ele está instalado — o sistema faz isso sozinho a partir do https://
 // (universal links / app links). Sem o app, abre no navegador.
+// "Ler mais" (05/12/2026, pedido do Marcos): como no WhatsApp, mensagem
+// longa aparece cortada, com "Ler mais" no fim; tocar mostra o texto inteiro.
+const LIMITE_LETRAS = 450;
+const LIMITE_LINHAS = 10;
+
+/** Corta o texto longo num ponto bom (fim de palavra), sem partir um link. */
+export function cortarTextoLongo(texto: string): string | null {
+  const linhas = texto.split('\n');
+  let corte = texto.length;
+  const muitasLinhas = linhas.length > LIMITE_LINHAS + 2;
+  if (muitasLinhas) corte = linhas.slice(0, LIMITE_LINHAS).join('\n').length;
+  const cortePelasLetras = corte > LIMITE_LETRAS;
+  corte = Math.min(corte, LIMITE_LETRAS);
+  // Só vale cortar se sobrar um pedaço que faça diferença (ou várias linhas).
+  if (!muitasLinhas && texto.length - corte < 60) return null;
+  if (corte >= texto.length) return null;
+  let pedaco = texto.slice(0, corte);
+  const espaco = Math.max(pedaco.lastIndexOf(' '), pedaco.lastIndexOf('\n'));
+  if (cortePelasLetras && espaco > corte - 60) pedaco = pedaco.slice(0, espaco);
+  // Não deixa um link pela metade no fim.
+  const ultima = pedaco.split(/\s/).pop() ?? '';
+  if (/^(https?:\/\/|www\.)/i.test(ultima)) pedaco = pedaco.slice(0, pedaco.length - ultima.length);
+  return pedaco.replace(/\s+$/, '');
+}
+
 export default function TextoComLinks({
-  texto, style, corLink, onLongPress, onReferencia,
+  texto: textoCompleto, style, corLink, onLongPress, onReferencia, rotuloLerMais,
 }: {
   texto: string;
   style?: StyleProp<TextStyle>;
@@ -21,10 +46,22 @@ export default function TextoComLinks({
   // Chats (03/12/2026): "João 3:16" escrito na mensagem fica clicável e abre
   // a Bíblia do app no trecho. Sem isto, a referência é texto comum.
   onReferencia?: (ref: RefBiblica) => void;
+  // Com rótulo: mensagem longa sai cortada, com este texto ("Ler mais") no fim.
+  rotuloLerMais?: string;
 }) {
+  const [expandido, setExpandido] = useState(false);
+  const cortado = rotuloLerMais && !expandido ? cortarTextoLongo(textoCompleto) : null;
+  const texto = cortado ?? textoCompleto;
+  const lerMais = cortado ? (
+    <>
+      {'… '}
+      <Text style={{ color: corLink, fontWeight: '700' }} onPress={() => setExpandido(true)} onLongPress={onLongPress}
+        suppressHighlighting={false} accessibilityRole="button">{rotuloLerMais}</Text>
+    </>
+  ) : null;
   // Mensagem que é SÓ um link de imagem (ex.: colado do app da RTM): mostra a
   // imagem. Se ela não carregar, volta a mostrar o link (14/10/2026).
-  const urlImagem = soLinkDeImagem(texto);
+  const urlImagem = soLinkDeImagem(textoCompleto);
   const [imagemFalhou, setImagemFalhou] = useState(false);
   if (urlImagem && !imagemFalhou) {
     return <ImagemDoLink url={urlImagem} onLongPress={onLongPress} onErro={() => setImagemFalhou(true)} />;
@@ -49,7 +86,7 @@ export default function TextoComLinks({
           onPress={() => onReferencia(p.ref!)} onLongPress={onLongPress}>{p.texto}</Text>
       : <React.Fragment key={`${chave}-t${j}`}>{comNegrito(p.texto, `${chave}-${j}`)}</React.Fragment>));
   };
-  if (!trechos.some(t => t.tipo === 'link')) return <Text style={style}>{comRefs(texto, 0)}</Text>;
+  if (!trechos.some(t => t.tipo === 'link')) return <Text style={style}>{comRefs(texto, 0)}{lerMais}</Text>;
 
   const abrir = async (url: string) => {
     try {
@@ -74,6 +111,7 @@ export default function TextoComLinks({
           </Text>
         ),
       )}
+      {lerMais}
     </Text>
   );
 }

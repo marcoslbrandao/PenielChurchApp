@@ -1139,6 +1139,7 @@ export default function ChatGeralModal({
                   corLink={minha ? MB.link : COR}
                   onLongPress={() => setMenuDe(m)}
                   onReferencia={abrirReferencia}
+                  rotuloLerMais={t('chatGeral.lerMais')}
                 />
               </View>
             )}

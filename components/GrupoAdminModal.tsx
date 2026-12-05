@@ -7,13 +7,15 @@ import type { TextInputProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
+import { binarioTemSeletorDeArquivos, escolherArquivo, formatarTamanho, type ArquivoEscolhido } from '../lib/chatGeral';
+import { enviarMaterialDoGrupo, MATERIAL_MAX_BYTES } from '../lib/materiaisDrive';
 
 type Secao = 'aviso' | 'encontro' | 'devocional' | 'short' | 'material';
 
-// Página de envio de arquivo (docs/materiais.html, GitHub Pages). O arquivo vai
-// para a pasta do grupo no Drive da igreja, no nome da IGREJA (não ocupa o
-// espaço do líder). Escolher arquivo no celular pede módulo nativo, que só
-// entra no próximo build — por isso, por enquanto, o envio é pela página.
+// Material do grupo (05/12/2026): o líder escolhe o arquivo no celular e ele
+// vai para a pasta do grupo no Drive da igreja, no nome da IGREJA (não ocupa o
+// espaço do líder) — lib/materiaisDrive.ts. A página de envio
+// (docs/materiais.html) fica só para binário sem o seletor de arquivos.
 const PAGINA_ENVIO = 'https://marcoslbrandao.github.io/PenielChurchApp/materiais.html';
 
 function paletaGrupoAdmin(isDark: boolean) {
@@ -111,6 +113,9 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
   const [materialTitulo, setMaterialTitulo] = useState('');
   const [materialUrl, setMaterialUrl] = useState('');
   const [materialEvento, setMaterialEvento] = useState<string | null>(null);
+  const [arqEscolhido, setArqEscolhido] = useState<ArquivoEscolhido | null>(null);
+  const [arqTitulo, setArqTitulo] = useState('');
+  const [arqProgresso, setArqProgresso] = useState<number | null>(null);
   const [encontrosOpcoes, setEncontrosOpcoes] = useState<EncontroOpcao[]>([]);
 
   const [encTitulo, setEncTitulo] = useState('');
@@ -137,6 +142,7 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
       setDevTitulo(''); setDevVersiculo(''); setDevReferencia(''); setDevTexto('');
       setShortTitulo(''); setShortUrl(''); setShortPlataforma('youtube');
       setMaterialTitulo(''); setMaterialUrl(''); setMaterialEvento(null);
+      setArqEscolhido(null); setArqTitulo(''); setArqProgresso(null);
       setEncTitulo(''); setEncDescricao(''); setEncData(''); setEncHorario(''); setEncHoraInicio('');
       setEncLocal(''); setEncLink(''); setEncRoteiro(''); setEncTipo('presencial');
     }
@@ -217,6 +223,34 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
     Alert.alert('Publicado', `Short publicado pro grupo ${grupoNome}.`);
     setShortTitulo(''); setShortUrl('');
     onSaved?.();
+  };
+
+  const escolherMaterial = async () => {
+    try {
+      const a = await escolherArquivo();
+      if (!a) return;
+      if (a.tamanho && a.tamanho > MATERIAL_MAX_BYTES) {
+        Alert.alert('Arquivo grande demais', 'Esse arquivo passa de 200 MB. Para vídeo, use o YouTube e publique como short.');
+        return;
+      }
+      setArqEscolhido(a);
+    } catch {
+      Alert.alert('Erro', 'Não foi possível abrir os arquivos do celular.');
+    }
+  };
+
+  const enviarMaterial = async () => {
+    if (!arqEscolhido || arqProgresso !== null) return;
+    setArqProgresso(0);
+    try {
+      await enviarMaterialDoGrupo({ grupo, arquivo: arqEscolhido, titulo: arqTitulo, onProgresso: setArqProgresso });
+      Alert.alert('Enviado', `O material já está em ${grupoNome} › Materiais, e o grupo recebe o aviso no celular.`);
+      setArqEscolhido(null); setArqTitulo('');
+    } catch (e: any) {
+      Alert.alert('Não foi possível enviar', e?.message || 'Confira a internet e tente de novo.');
+    } finally {
+      setArqProgresso(null);
+    }
   };
 
   const publicarMaterial = async () => {
@@ -440,12 +474,49 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
 
               {secao === 'material' && (
                 <>
-                  <SaveBtn
-                    s={s} cor={cor} saving={false} icon="cloud-upload-outline" label="Enviar arquivo (PDF, apostila…)"
-                    onPress={() => Linking.openURL(`${PAGINA_ENVIO}?grupo=${encodeURIComponent(grupo)}`)
-                      .catch(() => Alert.alert('Erro', 'Não foi possível abrir a página de envio.'))}
-                  />
-                  <Text style={[s.hint, { marginTop: 8, marginBottom: 18 }]}>Abre a página de envio no navegador. Entre com o mesmo login do app: o arquivo vai para a pasta do grupo {grupoNome} no Drive da igreja, aparece aqui na hora e o grupo recebe push. Ninguém precisa pedir acesso.</Text>
+                  {binarioTemSeletorDeArquivos() ? (
+                    <>
+                      <TouchableOpacity
+                        style={[s.arqCaixa, { borderColor: arqEscolhido ? cor : C.border }]}
+                        onPress={escolherMaterial}
+                        disabled={arqProgresso !== null}
+                        accessibilityRole="button"
+                      >
+                        <Ionicons name={arqEscolhido ? 'document-attach-outline' : 'folder-open-outline'} size={26} color={cor} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.arqNome} numberOfLines={2}>{arqEscolhido ? arqEscolhido.nome : 'Escolher arquivo do celular'}</Text>
+                          <Text style={s.arqInfo}>
+                            {arqEscolhido
+                              ? (arqEscolhido.tamanho ? formatarTamanho(arqEscolhido.tamanho) + ' · ' : '') + 'toque para trocar'
+                              : 'PDF, apostila, slides, áudio… até 200 MB'}
+                          </Text>
+                        </View>
+                      </TouchableOpacity>
+                      {arqEscolhido && (
+                        <Field s={s} C={C} label="Título (opcional)" value={arqTitulo} onChangeText={setArqTitulo} placeholder="Ex: Apostila da aula 3" />
+                      )}
+                      {arqProgresso !== null && (
+                        <View style={s.arqBarraFundo}>
+                          <View style={[s.arqBarra, { width: `${Math.round(arqProgresso * 100)}%`, backgroundColor: cor }]} />
+                        </View>
+                      )}
+                      <SaveBtn
+                        s={s} cor={arqEscolhido ? cor : C.border} saving={arqProgresso !== null} icon="cloud-upload-outline"
+                        label={arqProgresso !== null ? `Enviando… ${Math.round(arqProgresso * 100)}%` : 'Enviar para o grupo'}
+                        onPress={arqEscolhido ? enviarMaterial : escolherMaterial}
+                      />
+                      <Text style={[s.hint, { marginTop: 8, marginBottom: 18 }]}>O arquivo vai para a pasta do grupo {grupoNome} no Drive da igreja, aparece aqui na hora e o grupo recebe push. Ninguém precisa pedir acesso.</Text>
+                    </>
+                  ) : (
+                    <>
+                      <SaveBtn
+                        s={s} cor={cor} saving={false} icon="cloud-upload-outline" label="Enviar arquivo (PDF, apostila…)"
+                        onPress={() => Linking.openURL(`${PAGINA_ENVIO}?grupo=${encodeURIComponent(grupo)}`)
+                          .catch(() => Alert.alert('Erro', 'Não foi possível abrir a página de envio.'))}
+                      />
+                      <Text style={[s.hint, { marginTop: 8, marginBottom: 18 }]}>Abre a página de envio no navegador. Entre com o mesmo login do app: o arquivo vai para a pasta do grupo {grupoNome} no Drive da igreja, aparece aqui na hora e o grupo recebe push. Ninguém precisa pedir acesso.</Text>
+                    </>
+                  )}
                   <Text style={[s.hint, { marginTop: 0, fontWeight: '700' }]}>Ou publique um link:</Text>
                   <Field s={s} C={C} label="Título" value={materialTitulo} onChangeText={setMaterialTitulo} placeholder="Ex: Apostila da aula 3 (PDF)" />
                   <Field
@@ -541,6 +612,11 @@ function buildStyles(C: PaletaGrupoAdmin) { return StyleSheet.create({
   pill: { borderWidth: 1, borderColor: C.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: C.inputBg },
   pillText: { fontSize: 12, color: C.textMuted, fontWeight: '600' },
   hint: { fontSize: 11, color: C.textMuted, marginBottom: 10, marginTop: -6, lineHeight: 16 },
+  arqCaixa: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginBottom: 14, backgroundColor: C.inputBg },
+  arqNome: { fontSize: 14, fontWeight: '700', color: C.text },
+  arqInfo: { fontSize: 12, color: C.textMuted, marginTop: 2 },
+  arqBarraFundo: { height: 6, borderRadius: 3, backgroundColor: C.border, overflow: 'hidden', marginBottom: 12 },
+  arqBarra: { height: 6, borderRadius: 3 },
   saveBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 14, paddingVertical: 14, marginTop: 4 },
   saveBtnText: { fontSize: 15, fontWeight: '700', color: '#fff' },
 }); }

@@ -1688,6 +1688,7 @@
     "cartaoAtivar": "Turn on"
   },
   "chatGeral": {
+    "lerMais": "Read more",
     "titulo": "Church Chat",
     "subtitulo": "Members only · messages disappear after 15 days",
     "cardVazio": "No one has written yet. Start the conversation!",

@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabase';
 import { nomeCurto } from '../lib/nomeCurto';
 import { useAuth } from '../lib/useAuth';
+import { ChecklistAba, ChecklistAreaModal, ChecklistArea } from '../components/ChecklistEscala';
 
 const C = {
   bg: '#F7F4EE', surface: '#FFFFFF', surfaceAlt: '#F0EDE8',
@@ -177,7 +178,7 @@ function formatDataLonga(iso: string, lng = 'pt-BR'): string {
 export default function EscalasScreen() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const [tab, setTab] = useState<'minha' | 'geral'>('minha');
+  const [tab, setTab] = useState<'minha' | 'geral' | 'checklist'>('minha');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [meuMembroId, setMeuMembroId] = useState<string | null | undefined>(undefined); // undefined = ainda carregando
@@ -185,6 +186,10 @@ export default function EscalasScreen() {
   const [souVoluntario, setSouVoluntario] = useState(false);
   const [indisponiveis, setIndisponiveis] = useState<Indisponivel[]>([]);
   const [indModalVisible, setIndModalVisible] = useState(false);
+  // Checklist (06/12): aparece pra quem esta em alguma area, lider ou admin.
+  const [podeVerChecklist, setPodeVerChecklist] = useState(false);
+  const [checklistAberto, setChecklistAberto] = useState<{ area: ChecklistArea; data: string } | null>(null);
+  const [checklistVersao, setChecklistVersao] = useState(0);
 
   const fetchDados = useCallback(async () => {
     if (!user) { setLoading(false); return; }
@@ -196,10 +201,12 @@ export default function EscalasScreen() {
     // Geral" carregava as datas e as áreas com a coluna da pessoa EM BRANCO,
     // sem erro nenhum. A RPC devolve só o nome, com a permissão checada
     // dentro dela (mesmo padrão de `participantes_do_grupo`).
-    const [{ data: meuMembro }, { data: desigs }] = await Promise.all([
+    const [{ data: meuMembro }, { data: desigs }, { data: podeChecklist }] = await Promise.all([
       supabase.from('members').select('id').eq('profile_id', user.id).maybeSingle(),
       supabase.rpc('escala_proximas_designacoes'),
+      supabase.rpc('checklist_pode_ver'),
     ]);
+    setPodeVerChecklist(podeChecklist === true);
 
     setMeuMembroId(meuMembro?.id ?? null);
     if (meuMembro?.id) {
@@ -225,7 +232,15 @@ export default function EscalasScreen() {
 
   useEffect(() => { fetchDados(); }, [fetchDados]);
 
-  const onRefresh = () => { setRefreshing(true); fetchDados(); };
+  const onRefresh = () => { setRefreshing(true); fetchDados(); setChecklistVersao(v => v + 1); };
+
+  // "Ver checklist" da Minha escala: busca as permissoes da area naquele dia.
+  const abrirChecklist = async (areaId: string, data: string) => {
+    const { data: rows, error } = await supabase.rpc('checklist_areas', { p_data: data });
+    if (error) { Alert.alert(t('common.erro'), error.message); return; }
+    const area = ((rows ?? []) as ChecklistArea[]).find(a => a.id === areaId);
+    if (area) setChecklistAberto({ area, data });
+  };
 
   const minhasDesignacoes = designacoes.filter(d => d.membro_id === meuMembroId);
   const designadosEm: Record<string, string> = {};
@@ -290,6 +305,11 @@ export default function EscalasScreen() {
         <TouchableOpacity style={[s.tabBtn, tab === 'geral' && s.tabBtnActive]} onPress={() => setTab('geral')}>
           <Text style={[s.tabBtnText, tab === 'geral' && s.tabBtnTextActive]}>{t('escalas.escalaGeral')}</Text>
         </TouchableOpacity>
+        {podeVerChecklist && (
+          <TouchableOpacity style={[s.tabBtn, tab === 'checklist' && s.tabBtnActive]} onPress={() => setTab('checklist')}>
+            <Text style={[s.tabBtnText, tab === 'checklist' && s.tabBtnTextActive]}>{t('escalas.checklistAba')}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <ScrollView
@@ -312,7 +332,15 @@ export default function EscalasScreen() {
             <Ionicons name="chevron-forward" size={18} color={C.textDim} />
           </TouchableOpacity>
         )}
-        {tab === 'minha' ? (
+        {tab === 'checklist' ? (
+          <ChecklistAba
+            datas={datasOrdenadas}
+            corDaArea={corDaArea}
+            icone={iconeDaArea}
+            versao={checklistVersao}
+            onAbrir={(area, data) => setChecklistAberto({ area, data })}
+          />
+        ) : tab === 'minha' ? (
           meuMembroId === null ? (
             <View style={s.emptyCard}>
               <Ionicons name="link-outline" size={28} color={C.textDim} />
@@ -334,6 +362,12 @@ export default function EscalasScreen() {
                   <Text style={s.cardData}>{formatDataLonga(d.data)}</Text>
                   <Text style={s.cardArea}>{d.escala_areas?.nome ?? ''}</Text>
                 </View>
+                {podeVerChecklist && (
+                  <TouchableOpacity style={s.verChecklistBtn} onPress={() => abrirChecklist(d.area_id, d.data)} activeOpacity={0.8}>
+                    <Ionicons name="checkbox-outline" size={15} color={C.primary} />
+                    <Text style={s.verChecklistTexto}>{t('escalas.checklistVer')}</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             ))
           )
@@ -394,6 +428,12 @@ export default function EscalasScreen() {
         designadosEm={designadosEm}
         onAlternar={alternarDia}
       />
+      <ChecklistAreaModal
+        area={checklistAberto?.area ?? null}
+        data={checklistAberto?.data ?? ''}
+        cor={(checklistAberto && corDaArea[checklistAberto.area.nome]) || C.primary}
+        onClose={() => { setChecklistAberto(null); setChecklistVersao(v => v + 1); }}
+      />
     </SafeAreaView>
   );
 }
@@ -440,6 +480,8 @@ const s = StyleSheet.create({
   cardIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.primary, alignItems: 'center', justifyContent: 'center', margin: 12 },
   cardData: { fontSize: 15, fontWeight: '700', color: C.text, textTransform: 'capitalize' },
   cardArea: { fontSize: 13, color: C.accent, fontWeight: '600', marginTop: 2 },
+  verChecklistBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderColor: C.primary, borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6, marginRight: 12 },
+  verChecklistTexto: { fontSize: 12, fontWeight: '700', color: C.primary },
   dataGroup: { marginBottom: 22 },
   dataBanner: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: C.primary, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, marginBottom: 10 },
   dataBannerText: { fontSize: 15, fontWeight: '800', color: '#fff', textTransform: 'capitalize', flex: 1 },

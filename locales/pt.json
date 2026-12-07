@@ -2622,5 +2622,47 @@
     "versiculo": "Versículo",
     "voceEstaOrando": "Você está orando 🙏",
     "vou": "Vou"
+  },
+  "planos": {
+    "titulo": "Planos de leitura",
+    "escolhaUm": "Escolha um plano e leia um pouco por dia.",
+    "daIgreja": "Plano da igreja",
+    "nDias_one": "{{count}} dia",
+    "nDias_other": "{{count}} dias",
+    "nLendo_one": "{{count}} pessoa lendo",
+    "nLendo_other": "{{count}} pessoas lendo",
+    "continuar": "Continuar",
+    "comecar": "Começar",
+    "verTodos": "Ver todos os planos",
+    "trocar": "Trocar plano",
+    "escolher": "Planos de leitura",
+    "atual": "plano atual",
+    "voceParou": "você parou no dia {{dia}}",
+    "tornarDaIgreja": "Tornar o plano da igreja",
+    "tirarDaIgreja": "Tirar de plano da igreja",
+    "parar": "Parar o plano atual",
+    "pararTitulo": "Parar o plano?",
+    "pararMsg": "Seu progresso fica guardado. Se voltar a este plano, continua de onde parou.",
+    "marcarNoLeitor": "Terminei a leitura de hoje — marcar no plano",
+    "nomes": {
+      "salmos-30": "30 dias com os Salmos",
+      "proverbios-31": "Provérbios em 31 dias",
+      "evangelhos-40": "Evangelhos em 40 dias",
+      "salmos-150": "Salmos em 150 dias",
+      "nt-90": "Novo Testamento em 90 dias",
+      "nt-260": "Novo Testamento em 1 ano",
+      "biblia-365": "Bíblia em 1 ano",
+      "biblia-365-at-nt": "Bíblia em 1 ano: AT + NT"
+    },
+    "desc": {
+      "salmos-30": "Um Salmo escolhido por dia.",
+      "proverbios-31": "Um capítulo de Provérbios por dia.",
+      "evangelhos-40": "Mateus, Marcos, Lucas e João, 2 a 3 capítulos por dia.",
+      "salmos-150": "Todos os Salmos, um por dia.",
+      "nt-90": "O Novo Testamento inteiro, cerca de 3 capítulos por dia.",
+      "nt-260": "Um capítulo por dia. Lendo 5 dias por semana, termina em 1 ano.",
+      "biblia-365": "De Gênesis a Apocalipse, 3 a 4 capítulos por dia.",
+      "biblia-365-at-nt": "Todo dia um trecho do Antigo e um do Novo Testamento."
+    }
   }
 }

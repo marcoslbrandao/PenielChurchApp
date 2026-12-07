@@ -2622,5 +2622,47 @@
     "versiculo": "Verse",
     "voceEstaOrando": "You're praying 🙏",
     "vou": "Going"
+  },
+  "planos": {
+    "titulo": "Reading plans",
+    "escolhaUm": "Choose a plan and read a little each day.",
+    "daIgreja": "Church plan",
+    "nDias_one": "{{count}} day",
+    "nDias_other": "{{count}} days",
+    "nLendo_one": "{{count}} person reading",
+    "nLendo_other": "{{count}} people reading",
+    "continuar": "Continue",
+    "comecar": "Start",
+    "verTodos": "See all plans",
+    "trocar": "Change plan",
+    "escolher": "Reading plans",
+    "atual": "current plan",
+    "voceParou": "you stopped on day {{dia}}",
+    "tornarDaIgreja": "Make it the church plan",
+    "tirarDaIgreja": "Remove as church plan",
+    "parar": "Stop current plan",
+    "pararTitulo": "Stop the plan?",
+    "pararMsg": "Your progress is saved. If you come back to this plan, you'll continue where you left off.",
+    "marcarNoLeitor": "I finished today's reading — mark it in the plan",
+    "nomes": {
+      "salmos-30": "30 days in the Psalms",
+      "proverbios-31": "Proverbs in 31 days",
+      "evangelhos-40": "The Gospels in 40 days",
+      "salmos-150": "Psalms in 150 days",
+      "nt-90": "New Testament in 90 days",
+      "nt-260": "New Testament in a year",
+      "biblia-365": "Bible in a year",
+      "biblia-365-at-nt": "Bible in a year: OT + NT"
+    },
+    "desc": {
+      "salmos-30": "One chosen Psalm a day.",
+      "proverbios-31": "One chapter of Proverbs a day.",
+      "evangelhos-40": "Matthew, Mark, Luke and John, 2 to 3 chapters a day.",
+      "salmos-150": "All the Psalms, one a day.",
+      "nt-90": "The whole New Testament, about 3 chapters a day.",
+      "nt-260": "One chapter a day. Reading 5 days a week, you finish in a year.",
+      "biblia-365": "Genesis to Revelation, 3 to 4 chapters a day.",
+      "biblia-365-at-nt": "Every day a passage from the Old and one from the New Testament."
+    }
   }
 }

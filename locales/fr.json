@@ -2569,5 +2569,47 @@
     "versiculo": "Verset",
     "voceEstaOrando": "Vous priez 🙏",
     "vou": "J'y vais"
+  },
+  "planos": {
+    "titulo": "Plans de lecture",
+    "escolhaUm": "Choisissez un plan et lisez un peu chaque jour.",
+    "daIgreja": "Plan de l'église",
+    "nDias_one": "{{count}} jour",
+    "nDias_other": "{{count}} jours",
+    "nLendo_one": "{{count}} personne lit",
+    "nLendo_other": "{{count}} personnes lisent",
+    "continuar": "Continuer",
+    "comecar": "Commencer",
+    "verTodos": "Voir tous les plans",
+    "trocar": "Changer de plan",
+    "escolher": "Plans de lecture",
+    "atual": "plan actuel",
+    "voceParou": "arrêté au jour {{dia}}",
+    "tornarDaIgreja": "En faire le plan de l'église",
+    "tirarDaIgreja": "Retirer comme plan de l'église",
+    "parar": "Arrêter le plan actuel",
+    "pararTitulo": "Arrêter le plan ?",
+    "pararMsg": "Votre progression est gardée. Si vous revenez à ce plan, vous reprenez là où vous en étiez.",
+    "marcarNoLeitor": "J'ai fini la lecture du jour — la cocher dans le plan",
+    "nomes": {
+      "salmos-30": "30 jours avec les Psaumes",
+      "proverbios-31": "Proverbes en 31 jours",
+      "evangelhos-40": "Les Évangiles en 40 jours",
+      "salmos-150": "Psaumes en 150 jours",
+      "nt-90": "Nouveau Testament en 90 jours",
+      "nt-260": "Nouveau Testament en 1 an",
+      "biblia-365": "La Bible en 1 an",
+      "biblia-365-at-nt": "La Bible en 1 an : AT + NT"
+    },
+    "desc": {
+      "salmos-30": "Un Psaume choisi par jour.",
+      "proverbios-31": "Un chapitre des Proverbes par jour.",
+      "evangelhos-40": "Matthieu, Marc, Luc et Jean, 2 à 3 chapitres par jour.",
+      "salmos-150": "Tous les Psaumes, un par jour.",
+      "nt-90": "Tout le Nouveau Testament, environ 3 chapitres par jour.",
+      "nt-260": "Un chapitre par jour. En lisant 5 jours par semaine, vous finissez en 1 an.",
+      "biblia-365": "De la Genèse à l'Apocalypse, 3 à 4 chapitres par jour.",
+      "biblia-365-at-nt": "Chaque jour un passage de l'Ancien et un du Nouveau Testament."
+    }
   }
 }

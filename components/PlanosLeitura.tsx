@@ -20,11 +20,25 @@ export type PlanoEstado = {
 export type PlanoCatalogo = {
   id: string; titulo: string; descricao: string | null; dias: number;
   tipo: 'gerado' | 'tematico'; da_igreja: boolean; ativo?: boolean; leitores: number; meu_dia: number | null;
+  grupo?: string | null; so_grupo?: boolean; pode_editar?: boolean; do_meu_grupo?: boolean;
 };
 export type PaletaPlano = {
   cardBg: string; cardBorder: string; chipBg: string; textPrimary: string; textMuted: string;
   ouro: string; ouroTexto: string; ouroBotaoTexto: string; planoMarca: string; linha: string; iconeSuave: string;
 };
+
+/** Nome do grupo para o selo do plano ("Peniel Alive"). */
+const CHAVE_GRUPO: Record<string, [string, string]> = {
+  mulheres: ['grupos.mulheresNome', 'Grupo de Mulheres'],
+  homens: ['grupos.homensNome', 'Grupo de Homens'],
+  jovens: ['grupos.jovensNome', 'Peniel Alive'],
+  estudo_biblico: ['grupos.estudoBiblicoNome', 'Estudo Bíblico'],
+  infantil: ['compartilhar.infantil', 'Ministério Infantil'],
+};
+export function nomeDoGrupo(t: (k: string, o?: any) => string, grupo: string) {
+  const c = CHAVE_GRUPO[grupo];
+  return c ? t(c[0], { defaultValue: c[1] }) : grupo;
+}
 
 /** Titulo/descricao traduzidos para os planos do app; os tematicos usam o texto do banco. */
 export function tituloDoPlano(t: (k: string, o?: any) => string, p: { id: string; titulo?: string; tipo?: string }) {
@@ -40,12 +54,17 @@ export function usePlanoLeitura(userId: string | undefined) {
   const [catalogo, setCatalogo] = useState<PlanoCatalogo[]>([]);
   const [diasTematico, setDiasTematico] = useState<{ id: string; dias: DiaDoPlano[]; textos: (string | null)[] } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  // Onde a pessoa pode criar plano tematico: 'igreja' (Admin) e/ou os grupos que lidera.
+  const [podeCriarEm, setPodeCriarEm] = useState<string[]>([]);
 
   const carregar = useCallback(async () => {
-    if (!userId) { setPlano(null); setCatalogo([]); return; }
-    const [e, c] = await Promise.all([supabase.rpc('plano_estado'), supabase.rpc('planos_catalogo')]);
+    if (!userId) { setPlano(null); setCatalogo([]); setPodeCriarEm([]); return; }
+    const [e, c, g] = await Promise.all([
+      supabase.rpc('plano_estado'), supabase.rpc('planos_catalogo'), supabase.rpc('planos_posso_criar'),
+    ]);
     if (!e.error) setPlano((e.data as PlanoEstado) ?? null);
     if (!c.error && Array.isArray(c.data)) setCatalogo(c.data as PlanoCatalogo[]);
+    if (!g.error && Array.isArray(g.data)) setPodeCriarEm(g.data as string[]);
   }, [userId]);
 
   useEffect(() => { carregar(); }, [carregar]);
@@ -87,7 +106,7 @@ export function usePlanoLeitura(userId: string | undefined) {
     return true;
   };
 
-  return { plano, catalogo, dias, textos, ocupado, carregar, chamar };
+  return { plano, catalogo, dias, textos, ocupado, podeCriarEm, carregar, chamar };
 }
 
 export type PlanoLeitura = ReturnType<typeof usePlanoLeitura>;
@@ -137,7 +156,7 @@ export function PlanoCard({ p, C, logado, ehAdmin, userId, onAbrir, onPedirLogin
   ]);
 
   const modal = (
-    <EscolherPlanoModal visivel={escolher} C={C} catalogo={catalogo} atual={plano?.plano_id ?? null} ehAdmin={ehAdmin}
+    <EscolherPlanoModal visivel={escolher} C={C} catalogo={catalogo} atual={plano?.plano_id ?? null} ehAdmin={ehAdmin} podeCriarEm={p.podeCriarEm}
       onFechar={() => setEscolher(false)} onEscolher={escolherPlano} onParar={plano ? pararPlano : undefined}
       onRecarregar={p.carregar} />
   );
@@ -223,11 +242,12 @@ export function PlanoCard({ p, C, logado, ehAdmin, userId, onAbrir, onPedirLogin
       <View style={st.topo}>
         <View style={{ flex: 1 }}>
           {infoPlano?.da_igreja && <Text style={st.igrejaSelo}>{t('planos.daIgreja')}</Text>}
+          {!infoPlano?.da_igreja && !!infoPlano?.grupo && <Text style={st.igrejaSelo}>{nomeDoGrupo(t, infoPlano.grupo)}</Text>}
           <Text style={st.titulo}>{titulo}</Text>
           <Text style={st.sub}>
             {concluido ? t('biblia.planoConcluido') : t('biblia.diaXdeY', { dia: lidoHoje ? dia - 1 : dia, total })}
             {!concluido && plano.sequencia >= 2 ? `  ·  ${t('biblia.sequenciaDias', { count: plano.sequencia })}` : ''}
-            {infoPlano?.da_igreja && infoPlano.leitores > 1 ? `  ·  ${t('planos.nLendo', { count: infoPlano.leitores })}` : ''}
+            {(infoPlano?.da_igreja || infoPlano?.grupo) && infoPlano.leitores > 1 ? `  ·  ${t('planos.nLendo', { count: infoPlano.leitores })}` : ''}
           </Text>
         </View>
         <Ionicons name={concluido ? 'trophy-outline' : 'book-outline'} size={20} color={concluido ? C.ouroTexto : C.iconeSuave} />
@@ -313,8 +333,8 @@ export function PlanoCard({ p, C, logado, ehAdmin, userId, onAbrir, onPedirLogin
 }
 
 // ── Escolher plano ───────────────────────────────────────────────────────────
-function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, onEscolher, onParar, onRecarregar }: {
-  visivel: boolean; C: PaletaPlano; catalogo: PlanoCatalogo[]; atual: string | null; ehAdmin: boolean;
+function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, podeCriarEm, onFechar, onEscolher, onParar, onRecarregar }: {
+  visivel: boolean; C: PaletaPlano; catalogo: PlanoCatalogo[]; atual: string | null; ehAdmin: boolean; podeCriarEm: string[];
   onFechar: () => void; onEscolher: (id: string) => void; onParar?: () => void; onRecarregar: () => void;
 }) {
   const { t } = useTranslation();
@@ -331,6 +351,50 @@ function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, on
     onRecarregar();
   };
 
+  const item = (p: PlanoCatalogo) => {
+    const eAtual = p.id === atual;
+    const grupoNome = p.grupo ? nomeDoGrupo(t, p.grupo) : null;
+    return (
+      <TouchableOpacity key={p.id} style={[st.opcao, eAtual && st.opcaoAtual]} onPress={() => (eAtual ? onFechar() : onEscolher(p.id))}>
+        {p.da_igreja && <Text style={st.igrejaSelo}>{t('planos.daIgreja')}</Text>}
+        {p.ativo === false && <Text style={st.rascunhoSelo}>{t('planosAdmin.rascunho')}</Text>}
+        {!!grupoNome && (
+          <Text style={st.grupoSelo}>{grupoNome}{p.so_grupo ? ` · ${t('planos.soGrupo')}` : ''}</Text>
+        )}
+        <Text style={st.opcaoTitulo}>{tituloDoPlano(t, p)}</Text>
+        {!!descricaoDoPlano(t, p) && <Text style={st.opcaoDesc}>{descricaoDoPlano(t, p)}</Text>}
+        <Text style={st.opcaoInfo}>
+          {t('planos.nDias', { count: p.dias })}
+          {p.leitores > 0 ? `  ·  ${t('planos.nLendo', { count: p.leitores })}` : ''}
+          {eAtual ? `  ·  ${t('planos.atual')}` : p.meu_dia && p.meu_dia > 1 ? `  ·  ${t('planos.voceParou', { dia: Math.min(p.meu_dia, p.dias) })}` : ''}
+        </Text>
+        {(ehAdmin || p.pode_editar) && (
+          <View style={{ flexDirection: 'row', gap: 18, marginTop: 8 }}>
+            {ehAdmin && p.ativo !== false && !p.so_grupo && (
+              <TouchableOpacity onPress={() => definirDaIgreja(p)} disabled={salvando} hitSlop={6}>
+                <Text style={st.adminLink}>{p.da_igreja ? t('planos.tirarDaIgreja') : t('planos.tornarDaIgreja')}</Text>
+              </TouchableOpacity>
+            )}
+            {p.pode_editar && (
+              <TouchableOpacity onPress={() => setEditando(p.id)} hitSlop={6}>
+                <Text style={st.adminLink}>{t('planosAdmin.editar')}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        )}
+      </TouchableOpacity>
+    );
+  };
+
+  // Secoes: plano da igreja, do meu grupo, tematicos (igreja e grupos abertos), Biblia.
+  const doMeuGrupo = (p: PlanoCatalogo) => !!p.grupo && !!p.do_meu_grupo;
+  const secoes = [
+    { id: 'igreja', titulo: `⭐  ${t('planos.secaoIgreja')}`, itens: catalogo.filter(p => p.da_igreja) },
+    { id: 'grupo', titulo: `👥  ${t('planos.secaoMeuGrupo')}`, itens: catalogo.filter(p => !p.da_igreja && doMeuGrupo(p)) },
+    { id: 'tematicos', titulo: `📖  ${t('planos.secaoTematicos')}`, itens: catalogo.filter(p => !p.da_igreja && !doMeuGrupo(p) && p.tipo === 'tematico') },
+    { id: 'biblia', titulo: `📚  ${t('planos.secaoBiblia')}`, itens: catalogo.filter(p => !p.da_igreja && p.tipo === 'gerado') },
+  ];
+
   return (
     <Modal visible={visivel} transparent animationType="slide" onRequestClose={onFechar}>
       <View style={st.modalFundo}>
@@ -341,42 +405,18 @@ function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, on
           </View>
           {salvando && <ActivityIndicator color={C.planoMarca} style={{ marginBottom: 8 }} />}
           <ScrollView showsVerticalScrollIndicator={false}>
-            {ehAdmin && (
+            {podeCriarEm.length > 0 && (
               <TouchableOpacity style={st.criar} onPress={() => setEditando(null)}>
                 <Ionicons name="add-circle-outline" size={18} color={C.planoMarca} />
                 <Text style={st.criarTexto}>{t('planosAdmin.criar')}</Text>
               </TouchableOpacity>
             )}
-            {catalogo.map(p => {
-              const eAtual = p.id === atual;
-              return (
-                <TouchableOpacity key={p.id} style={[st.opcao, eAtual && st.opcaoAtual]} onPress={() => (eAtual ? onFechar() : onEscolher(p.id))}>
-                  {p.da_igreja && <Text style={st.igrejaSelo}>{t('planos.daIgreja')}</Text>}
-                  {p.ativo === false && <Text style={st.rascunhoSelo}>{t('planosAdmin.rascunho')}</Text>}
-                  <Text style={st.opcaoTitulo}>{tituloDoPlano(t, p)}</Text>
-                  {!!descricaoDoPlano(t, p) && <Text style={st.opcaoDesc}>{descricaoDoPlano(t, p)}</Text>}
-                  <Text style={st.opcaoInfo}>
-                    {t('planos.nDias', { count: p.dias })}
-                    {p.leitores > 0 ? `  ·  ${t('planos.nLendo', { count: p.leitores })}` : ''}
-                    {eAtual ? `  ·  ${t('planos.atual')}` : p.meu_dia && p.meu_dia > 1 ? `  ·  ${t('planos.voceParou', { dia: Math.min(p.meu_dia, p.dias) })}` : ''}
-                  </Text>
-                  {ehAdmin && (
-                    <View style={{ flexDirection: 'row', gap: 18, marginTop: 8 }}>
-                      {p.ativo !== false && (
-                        <TouchableOpacity onPress={() => definirDaIgreja(p)} disabled={salvando} hitSlop={6}>
-                          <Text style={st.adminLink}>{p.da_igreja ? t('planos.tirarDaIgreja') : t('planos.tornarDaIgreja')}</Text>
-                        </TouchableOpacity>
-                      )}
-                      {p.tipo === 'tematico' && (
-                        <TouchableOpacity onPress={() => setEditando(p.id)} hitSlop={6}>
-                          <Text style={st.adminLink}>{t('planosAdmin.editar')}</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            })}
+            {secoes.map(sec => sec.itens.length > 0 && (
+              <View key={sec.id}>
+                <Text style={st.secao}>{sec.titulo}</Text>
+                {sec.itens.map(item)}
+              </View>
+            ))}
             {!!onParar && (
               <TouchableOpacity onPress={onParar} style={{ alignSelf: 'center', paddingVertical: 14 }}>
                 <Text style={st.pararTexto}>{t('planos.parar')}</Text>
@@ -386,8 +426,8 @@ function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, on
           </ScrollView>
         </View>
       </View>
-      {ehAdmin && (
-        <PlanoTematicoEditor visivel={editando !== undefined} planoId={editando ?? null} C={C}
+      {(podeCriarEm.length > 0 || ehAdmin) && (
+        <PlanoTematicoEditor visivel={editando !== undefined} planoId={editando ?? null} C={C} podeCriarEm={podeCriarEm}
           onFechar={() => setEditando(undefined)} onSalvo={onRecarregar} />
       )}
     </Modal>
@@ -438,6 +478,8 @@ function estilos(C: PaletaPlano) { return StyleSheet.create({
   adminLink: { fontSize: 12, fontWeight: '600', color: C.planoMarca, textDecorationLine: 'underline' },
   criar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.planoMarca, marginBottom: 10 },
   criarTexto: { fontSize: 13, fontWeight: '700', color: C.planoMarca },
+  secao: { fontSize: 12, fontWeight: '700', color: C.textMuted, letterSpacing: 0.4, marginTop: 10, marginBottom: 8 },
+  grupoSelo: { fontSize: 10, fontWeight: '700', color: C.planoMarca, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 3 },
   rascunhoSelo: { fontSize: 10, fontWeight: '700', color: C.textMuted, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 3 },
   pararTexto: { fontSize: 13, fontWeight: '600', color: C.textMuted, textDecorationLine: 'underline' },
 }); }

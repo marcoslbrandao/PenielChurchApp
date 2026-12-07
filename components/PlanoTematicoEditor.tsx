@@ -10,13 +10,15 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import { lerLeituras, leiturasEmTexto, rotuloDia, type Trecho } from '../lib/planosLeitura';
-import type { PaletaPlano } from './PlanosLeitura';
+import { nomeDoGrupo, type PaletaPlano } from './PlanosLeitura';
 
 type DiaForm = { leituras: string; texto: string };
 const DIAS_MAX = 400;
 
-export default function PlanoTematicoEditor({ visivel, planoId, C, onFechar, onSalvo }: {
+export default function PlanoTematicoEditor({ visivel, planoId, C, podeCriarEm, onFechar, onSalvo }: {
   visivel: boolean; planoId: string | null; C: PaletaPlano;
+  /** 'igreja' (Admin) e/ou os grupos que a pessoa lidera. */
+  podeCriarEm: string[];
   onFechar: () => void; onSalvo: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -29,23 +31,28 @@ export default function PlanoTematicoEditor({ visivel, planoId, C, onFechar, onS
   const [nDias, setNDias] = useState('7');
   const [publicado, setPublicado] = useState(false);
   const [dias, setDias] = useState<DiaForm[]>([]);
+  // De quem e o plano: 'igreja' ou o id do grupo. Plano de grupo: so o grupo (padrao) ou aberto.
+  const [dono, setDono] = useState<string>('igreja');
+  const [soGrupo, setSoGrupo] = useState(true);
 
   useEffect(() => {
     if (!visivel) return;
     if (!planoId) {
       setTitulo(''); setDescricao(''); setNDias('7'); setPublicado(false);
+      setDono(podeCriarEm.includes('igreja') ? 'igreja' : (podeCriarEm[0] ?? 'igreja')); setSoGrupo(true);
       setDias(Array.from({ length: 7 }, () => ({ leituras: '', texto: '' })));
       return;
     }
     setCarregando(true);
     Promise.all([
-      supabase.from('planos_leitura').select('titulo, descricao, dias, ativo').eq('id', planoId).maybeSingle(),
+      supabase.from('planos_leitura').select('titulo, descricao, dias, ativo, grupo, so_grupo').eq('id', planoId).maybeSingle(),
       supabase.from('planos_leitura_dias').select('dia, trechos, texto').eq('plano_id', planoId).order('dia'),
     ]).then(([p, d]) => {
       setCarregando(false);
       if (!p.data) return;
       setTitulo(p.data.titulo ?? ''); setDescricao(p.data.descricao ?? '');
       setNDias(String(p.data.dias)); setPublicado(!!p.data.ativo);
+      setDono(p.data.grupo ?? 'igreja'); setSoGrupo(p.data.grupo ? !!p.data.so_grupo : true);
       const lista: DiaForm[] = Array.from({ length: p.data.dias }, () => ({ leituras: '', texto: '' }));
       (d.data ?? []).forEach((x: any) => {
         if (x.dia >= 1 && x.dia <= lista.length) {
@@ -94,6 +101,7 @@ export default function PlanoTematicoEditor({ visivel, planoId, C, onFechar, onS
     const { error } = await supabase.rpc('plano_salvar_tematico', {
       p_id: planoId, p_titulo: titulo.trim(), p_descricao: descricao.trim() || null,
       p_dias: n, p_ativo: publicado, p_dias_json: json,
+      p_grupo: dono === 'igreja' ? null : dono, p_so_grupo: dono === 'igreja' ? false : soGrupo,
     });
     setSalvando(false);
     if (error) { Alert.alert(t('biblia.erroAoSalvar'), error.message); return; }
@@ -126,6 +134,36 @@ export default function PlanoTematicoEditor({ visivel, planoId, C, onFechar, onS
 
         {carregando ? <ActivityIndicator color={C.planoMarca} style={{ marginTop: 40 }} /> : (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+            {(() => {
+              const opcoes = Array.from(new Set([...podeCriarEm, dono]));
+              return opcoes.length > 1 && (
+                <>
+                  <Text style={st.rotulo}>{t('planosAdmin.planoDe')}</Text>
+                  <View style={st.chips}>
+                    {opcoes.map(o => (
+                      <TouchableOpacity key={o} style={[st.chip, dono === o && st.chipOn]} onPress={() => setDono(o)}>
+                        <Text style={[st.chipTexto, dono === o && st.chipTextoOn]}>{o === 'igreja' ? t('planosAdmin.igreja') : nomeDoGrupo(t, o)}</Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </>
+              );
+            })()}
+            {dono !== 'igreja' && (
+              <>
+                <Text style={st.rotulo}>{t('planosAdmin.quemVe')}</Text>
+                <View style={st.chips}>
+                  <TouchableOpacity style={[st.chip, soGrupo && st.chipOn]} onPress={() => setSoGrupo(true)}>
+                    <Text style={[st.chipTexto, soGrupo && st.chipTextoOn]}>{t('planosAdmin.soGrupo', { grupo: nomeDoGrupo(t, dono) })}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={[st.chip, !soGrupo && st.chipOn]} onPress={() => setSoGrupo(false)}>
+                    <Text style={[st.chipTexto, !soGrupo && st.chipTextoOn]}>{t('planosAdmin.abertoTodos')}</Text>
+                  </TouchableOpacity>
+                </View>
+                {publicado && <Text style={st.ajuda}>{t('planosAdmin.avisoGrupo')}</Text>}
+              </>
+            )}
+
             <Text style={st.rotulo}>{t('planosAdmin.titulo')}</Text>
             <TextInput style={st.campo} value={titulo} onChangeText={setTitulo} maxLength={80}
               placeholder={t('planosAdmin.tituloEx')} placeholderTextColor={C.iconeSuave} />
@@ -193,5 +231,10 @@ function estilos(C: PaletaPlano) { return StyleSheet.create({
   diaTitulo: { fontSize: 13, fontWeight: '700', color: C.planoMarca, marginBottom: 6 },
   previa: { fontSize: 12, color: C.textMuted, marginTop: 5 },
   erro: { fontSize: 12, color: '#C0392B', marginTop: 5 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 14, backgroundColor: C.chipBg },
+  chipOn: { backgroundColor: C.planoMarca },
+  chipTexto: { fontSize: 13, fontWeight: '600', color: C.textPrimary },
+  chipTextoOn: { color: C.cardBg },
   excluirTexto: { fontSize: 13, fontWeight: '600', color: '#C0392B', textDecorationLine: 'underline' },
 }); }

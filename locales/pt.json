@@ -2671,7 +2671,12 @@
     "lembreteHora": "Hora",
     "lembreteMinuto": "Minutos",
     "lembreteSalvar": "Lembrar todo dia às {{hora}}",
-    "lembreteDesligar": "Desligar o lembrete"
+    "lembreteDesligar": "Desligar o lembrete",
+    "soGrupo": "só o grupo",
+    "secaoIgreja": "Plano da igreja",
+    "secaoMeuGrupo": "Do seu grupo",
+    "secaoTematicos": "Temáticos",
+    "secaoBiblia": "Ler a Bíblia"
   },
   "planosAdmin": {
     "criar": "Criar plano temático",
@@ -2693,6 +2698,12 @@
     "diasVazios": "Para publicar, todos os dias precisam de leitura ou texto. Faltam:",
     "excluir": "Excluir plano",
     "excluirTitulo": "Excluir o plano?",
-    "excluirMsg": "O plano some da lista e o progresso de quem estava nele é apagado. Isso não pode ser desfeito."
+    "excluirMsg": "O plano some da lista e o progresso de quem estava nele é apagado. Isso não pode ser desfeito.",
+    "planoDe": "Plano de",
+    "igreja": "Igreja toda",
+    "quemVe": "Quem pode ver",
+    "soGrupo": "Só o {{grupo}}",
+    "abertoTodos": "Aberto a todos",
+    "avisoGrupo": "Ao salvar publicado pela primeira vez, sai um aviso no mural do grupo (com notificação)."
   }
 }

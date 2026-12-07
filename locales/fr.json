@@ -2618,7 +2618,12 @@
     "lembreteHora": "Heure",
     "lembreteMinuto": "Minutes",
     "lembreteSalvar": "Me le rappeler chaque jour à {{hora}}",
-    "lembreteDesligar": "Désactiver le rappel"
+    "lembreteDesligar": "Désactiver le rappel",
+    "soGrupo": "groupe seulement",
+    "secaoIgreja": "Plan de l'église",
+    "secaoMeuGrupo": "De votre groupe",
+    "secaoTematicos": "Thématiques",
+    "secaoBiblia": "Lire la Bible"
   },
   "planosAdmin": {
     "criar": "Créer un plan thématique",
@@ -2640,6 +2645,12 @@
     "diasVazios": "Pour publier, chaque jour doit avoir une lecture ou un texte. Manquent :",
     "excluir": "Supprimer le plan",
     "excluirTitulo": "Supprimer le plan ?",
-    "excluirMsg": "Le plan sort de la liste et la progression de ceux qui le suivaient est effacée. Action irréversible."
+    "excluirMsg": "Le plan sort de la liste et la progression de ceux qui le suivaient est effacée. Action irréversible.",
+    "planoDe": "Plan de",
+    "igreja": "Toute l'église",
+    "quemVe": "Qui peut le voir",
+    "soGrupo": "Seulement {{grupo}}",
+    "abertoTodos": "Ouvert à tous",
+    "avisoGrupo": "À la première publication, un avis part sur le mur du groupe (avec notification)."
   }
 }

@@ -2671,7 +2671,12 @@
     "lembreteHora": "Hour",
     "lembreteMinuto": "Minutes",
     "lembreteSalvar": "Remind me every day at {{hora}}",
-    "lembreteDesligar": "Turn off reminder"
+    "lembreteDesligar": "Turn off reminder",
+    "soGrupo": "group only",
+    "secaoIgreja": "Church plan",
+    "secaoMeuGrupo": "From your group",
+    "secaoTematicos": "Themed",
+    "secaoBiblia": "Read the Bible"
   },
   "planosAdmin": {
     "criar": "Create themed plan",
@@ -2693,6 +2698,12 @@
     "diasVazios": "To publish, every day needs a reading or text. Missing:",
     "excluir": "Delete plan",
     "excluirTitulo": "Delete the plan?",
-    "excluirMsg": "The plan leaves the list and everyone's progress in it is deleted. This can't be undone."
+    "excluirMsg": "The plan leaves the list and everyone's progress in it is deleted. This can't be undone.",
+    "planoDe": "Plan of",
+    "igreja": "Whole church",
+    "quemVe": "Who can see it",
+    "soGrupo": "Only {{grupo}}",
+    "abertoTodos": "Open to everyone",
+    "avisoGrupo": "When first saved as published, a notice goes to the group's board (with a notification)."
   }
 }

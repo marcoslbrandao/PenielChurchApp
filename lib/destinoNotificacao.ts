@@ -71,6 +71,10 @@ export function destinoDaNotificacao(
     return { nome: 'Devocionais', params: { abrir: dados.id, ...(grupo ? { grupo } : {}) } };
   }
 
+  // Novo plano de leitura do grupo (07/12/2026): abre a aba Biblia, onde
+  // ficam todos os planos.
+  if (origem === 'plano') return abaPrincipal('Biblia');
+
   if (grupo) {
     if (!podeMembros) return SININHO;
     return abaMembros('Grupos', { grupoInicial: grupo, abrirChat: origem === 'chat' || undefined });
@@ -164,6 +168,7 @@ export function destinoDoAviso(
   if (aviso.cta_url) return { url: aviso.cta_url };
   // Card "Novo devocional" do sininho (espelho geral): o `texto` e o titulo
   // do devocional, que a tela usa para abrir o devocional certo.
+  if (aviso.origem === 'plano') return abaPrincipal('Biblia');
   if (aviso.origem === 'devocional' && !aviso.grupo) {
     return { nome: 'Devocionais', params: aviso.texto ? { abrirTitulo: aviso.texto } : undefined };
   }

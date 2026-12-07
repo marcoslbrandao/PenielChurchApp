@@ -131,6 +131,11 @@ export function destinoDaNotificacao(
       // Conversa privada (11/11/2026): abre a tela Conversas já na conversa.
       // Rota do Stack (modal), como Devocionais.
       return podeMembros ? { nome: 'Conversas', params: dados.id ? { abrir: dados.id } : undefined } : SININHO;
+    case 'retrospectiva':
+      // Retrospectiva de 1o de janeiro (07/12/2026): quem leu ve o historico
+      // daquele ano no Perfil; quem nao leu vai para a aba Biblia (planos).
+      if (!acesso.logado || (dados as any).leu === false) return abaPrincipal('Biblia');
+      return abaPrincipal('Perfil', { abrirHistorico: Number(dados.id) || undefined, t: Date.now() });
     case 'plano_leitura':
       // Lembrete diario do plano de leitura (07/12/2026): abre a aba Biblia,
       // onde fica o cartao do plano.

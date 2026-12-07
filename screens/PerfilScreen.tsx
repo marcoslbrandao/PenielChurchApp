@@ -10,7 +10,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';
 import { useTranslation } from 'react-i18next';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Constants from 'expo-constants';
 import { versaoDoBinario } from '../lib/recursosNativos';
 import * as Updates from 'expo-updates';
@@ -27,6 +27,7 @@ import BloqueadosModal from '../components/BloqueadosModal';
 import { LeitorModal, versaoPadraoDoIdioma } from './BibleScreen';
 import { livrosAT, livrosNT, type Livro } from '../lib/bibliaLivros';
 import { segmentarReferencias } from '../lib/referenciasBiblicas';
+import { tituloDoPlano } from '../components/PlanosLeitura';
 
 // Versão real do app.json (não mais um texto fixo desatualizado), + info de
 // qual atualização OTA (EAS Update) está rodando agora — útil pra confirmar
@@ -370,9 +371,194 @@ function agruparMarcacoes(linhas: any[]): GrupoMarcacao[] {
   return grupos.sort((a, b) => (a.recente < b.recente ? 1 : -1));
 }
 
+// ─── Notas de versiculos (07/12/2026) ────────────────────────────────────────
+const CORES_FILTRO: { id: string | null; hex?: string }[] = [
+  { id: null }, { id: 'amarelo', hex: '#F5C842' }, { id: 'verde', hex: '#4CC38A' }, { id: 'azul', hex: '#5AA9F0' }, { id: 'rosa', hex: '#F06BA8' },
+];
+function NotasModal({ visible, userId, onClose, onMudou }: {
+  visible: boolean; userId: string | undefined; onClose: () => void; onMudou: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const { isDark } = useTheme();
+  const C = useMemo(() => paleta(isDark), [isDark]);
+  const lm = useMemo(() => buildLm(C), [C]);
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [filtro, setFiltro] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<{ livro: Livro; cap: number; verso: number } | null>(null);
+  const lang = (i18n.language.slice(0, 2) as 'pt' | 'en' | 'es' | 'fr');
+  const todos = useMemo(() => [...livrosAT, ...livrosNT], []);
+
+  const carregar = () => {
+    if (!userId) return;
+    setLoading(true);
+    supabase.from('biblia_marcacoes').select('livro, capitulo, versiculo, cor, nota, atualizado_em')
+      .eq('user_id', userId).not('nota', 'is', null).order('atualizado_em', { ascending: false })
+      .then(({ data }) => { setItems(data ?? []); setLoading(false); });
+  };
+  useEffect(() => { if (visible) carregar(); }, [visible, userId]);
+
+  const rotulo = (m: any) => {
+    const l = todos.find(x => x.slug === m.livro);
+    return `${l ? l[lang] ?? l.pt : m.livro} ${m.capitulo}:${m.versiculo}`;
+  };
+  const apagar = (m: any) => Alert.alert(t('perfil.apagarNotaTitulo'), t('perfil.apagarNotaMsg'), [
+    { text: t('common.cancelar'), style: 'cancel' },
+    { text: t('common.remover'), style: 'destructive', onPress: async () => {
+      const q = supabase.from('biblia_marcacoes');
+      const filtroLinha = (x: any) => x.eq('user_id', userId!).eq('livro', m.livro).eq('capitulo', m.capitulo).eq('versiculo', m.versiculo);
+      // Com cor, fica a marcacao e sai so a nota; sem cor, a linha inteira sai.
+      if (m.cor) await filtroLinha(q.update({ nota: null, atualizado_em: new Date().toISOString() }));
+      else await filtroLinha(q.delete());
+      carregar(); onMudou();
+    } },
+  ]);
+
+  const lista = items.filter(m => filtro === null || m.cor === filtro);
+  return (
+    <Modal visible={visible} animationType="slide" transparent>
+      <View style={lm.overlay}>
+        <View style={lm.sheet}>
+          <View style={lm.header}>
+            <Text style={lm.title}>{t('perfil.minhasNotas')}</Text>
+            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={22} color={C.textMuted} /></TouchableOpacity>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14, alignItems: 'center' }}>
+            {CORES_FILTRO.map(c => {
+              const on = filtro === c.id;
+              return c.hex ? (
+                <TouchableOpacity key={c.id} onPress={() => setFiltro(c.id)} hitSlop={6}
+                  style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c.hex, borderWidth: on ? 3 : 0, borderColor: C.text }} />
+              ) : (
+                <TouchableOpacity key="todas" onPress={() => setFiltro(null)}
+                  style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: on ? C.primary : C.surfaceAlt }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: on ? '#fff' : C.text }}>{t('perfil.todas')}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
+            {loading ? (
+              <ActivityIndicator color={C.primary} style={{ marginVertical: 30 }} />
+            ) : lista.length === 0 ? (
+              <View style={lm.empty}>
+                <Ionicons name="document-text-outline" size={40} color={C.textDim} />
+                <Text style={lm.emptyText}>{t('perfil.nenhumaNota')}</Text>
+              </View>
+            ) : lista.map(m => (
+              <TouchableOpacity key={`${m.livro}-${m.capitulo}-${m.versiculo}`} style={lm.item}
+                onPress={() => { const l = todos.find(x => x.slug === m.livro); if (l) setAberto({ livro: l, cap: m.capitulo, verso: m.versiculo }); }}>
+                <View style={lm.itemTopRow}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                    {!!m.cor && <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: CORES_FILTRO.find(c => c.id === m.cor)?.hex }} />}
+                    <Text style={[lm.itemText, { fontStyle: 'normal', fontWeight: '700' }]}>{rotulo(m)}</Text>
+                  </View>
+                  <TouchableOpacity style={lm.deleteBtn} onPress={() => apagar(m)}>
+                    <Ionicons name="trash-outline" size={16} color={C.danger} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={[lm.itemText, { marginTop: 6 }]}>{m.nota}</Text>
+              </TouchableOpacity>
+            ))}
+            <View style={{ height: 10 }} />
+          </ScrollView>
+        </View>
+      </View>
+      <LeitorModal
+        livro={aberto?.livro ?? null}
+        versao={versaoPadraoDoIdioma(i18n.language)}
+        capInicial={aberto?.cap}
+        destaque={aberto ? [aberto.verso] : undefined}
+        onClose={() => { setAberto(null); carregar(); onMudou(); }}
+      />
+    </Modal>
+  );
+}
+
+// ─── Planos concluidos (07/12/2026) ──────────────────────────────────────────
+function PlanosConcluidosModal({ visible, userId, onClose, onMudou }: {
+  visible: boolean; userId: string | undefined; onClose: () => void; onMudou: () => void;
+}) {
+  const { t } = useTranslation();
+  const { isDark } = useTheme();
+  const C = useMemo(() => paleta(isDark), [isDark]);
+  const lm = useMemo(() => buildLm(C), [C]);
+  const [items, setItems] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const carregar = () => {
+    if (!userId) return;
+    setLoading(true);
+    supabase.from('planos_concluidos').select('*').eq('user_id', userId).order('concluido_em', { ascending: false })
+      .then(({ data }) => { setItems(data ?? []); setLoading(false); });
+  };
+  useEffect(() => { if (visible) carregar(); }, [visible, userId]);
+
+  const apagar = async (id: string) => {
+    await supabase.from('planos_concluidos').delete().eq('id', id);
+    setItems(prev => prev.filter(x => x.id !== id)); onMudou();
+  };
+  const zerar = () => Alert.alert(t('perfil.zerarPlanosTitulo'), t('perfil.zerarPlanosMsg'), [
+    { text: t('common.cancelar'), style: 'cancel' },
+    { text: t('perfil.zerar'), style: 'destructive', onPress: async () => {
+      await supabase.from('planos_concluidos').delete().eq('user_id', userId!); setItems([]); onMudou();
+    } },
+  ]);
+  const data = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent>
+      <View style={lm.overlay}>
+        <View style={lm.sheet}>
+          <View style={lm.header}>
+            <Text style={lm.title}>{t('perfil.planosConcluidos')}</Text>
+            <TouchableOpacity onPress={onClose}><Ionicons name="close" size={22} color={C.textMuted} /></TouchableOpacity>
+          </View>
+          <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
+            {loading ? (
+              <ActivityIndicator color={C.primary} style={{ marginVertical: 30 }} />
+            ) : items.length === 0 ? (
+              <View style={lm.empty}>
+                <Ionicons name="trophy-outline" size={40} color={C.textDim} />
+                <Text style={lm.emptyText}>{t('perfil.nenhumPlanoConcluido')}</Text>
+              </View>
+            ) : items.map((p, i) => (
+              <View key={p.id}>
+              {(i === 0 || new Date(items[i - 1].concluido_em).getFullYear() !== new Date(p.concluido_em).getFullYear()) && (
+                <Text style={{ fontSize: 11, fontWeight: '700', color: C.textMuted, letterSpacing: 0.8, marginTop: i ? 12 : 0, marginBottom: 6 }}>
+                  {new Date(p.concluido_em).getFullYear()}
+                </Text>
+              )}
+              <View style={[lm.item, { flexDirection: 'row', alignItems: 'center' }]}>
+                <Text style={{ fontSize: 20, marginRight: 10 }}>🏆</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={[lm.itemText, { fontStyle: 'normal', fontWeight: '700' }]}>{tituloDoPlano(t, { id: p.plano_id, titulo: p.titulo })}</Text>
+                  <Text style={lm.itemMeta}>{t('planos.nDias', { count: p.dias })} · {data(p.concluido_em)}</Text>
+                </View>
+                <TouchableOpacity style={lm.deleteBtn} onPress={() => apagar(p.id)} hitSlop={8}>
+                  <Ionicons name="trash-outline" size={16} color={C.danger} />
+                </TouchableOpacity>
+              </View>
+              </View>
+            ))}
+            {!loading && items.length > 0 && (
+              <TouchableOpacity onPress={zerar} style={{ alignSelf: 'center', paddingVertical: 14 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: C.danger, textDecorationLine: 'underline' }}>{t('perfil.zerar')}</Text>
+              </TouchableOpacity>
+            )}
+            <View style={{ height: 10 }} />
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 // ─── Histórico de Estudos ─────────────────────────────────────────────────────
-function ReadingHistoryModal({ visible, userId, onClose }: {
-  visible: boolean; userId: string | undefined; onClose: () => void;
+function ReadingHistoryModal({ visible, userId, onClose, onMudou, anoInicial }: {
+  visible: boolean; userId: string | undefined; onClose: () => void; onMudou: () => void;
+  /** Ano aberto ao entrar (ex.: vindo da retrospectiva de 1o de janeiro). */
+  anoInicial?: number;
 }) {
   const { t } = useTranslation();
   const { isDark } = useTheme();
@@ -385,9 +571,35 @@ function ReadingHistoryModal({ visible, userId, onClose }: {
     if (!visible || !userId) return;
     setLoading(true);
     // 07/12/2026: cada capitulo uma vez por dia, ate 500 (antes: 100 linhas cruas, com repeticao).
-    supabase.rpc('meu_historico_leitura', { p_limite: 500 })
+    const alvo = anoInicial ?? new Date().getFullYear();
+    setAno(alvo);
+    supabase.rpc('meus_anos_biblia').then(({ data }) => setAnos(Array.isArray(data) ? data : []));
+    carregar(alvo);
+  }, [visible, userId, anoInicial]);
+
+  // Cada ano tem o seu historico (07/12/2026): o numero do Perfil recomeca em
+  // janeiro, mas os anos anteriores continuam aqui.
+  const [ano, setAno] = useState(new Date().getFullYear());
+  const [anos, setAnos] = useState<{ ano: number; capitulos: number; planos: number }[]>([]);
+  function carregar(a: number = ano) {
+    setLoading(true);
+    supabase.rpc('meu_historico_leitura', { p_limite: 3000, p_ano: a })
       .then(({ data }) => { setItems(Array.isArray(data) ? data : []); setLoading(false); });
-  }, [visible, userId]);
+  }
+  const trocarAno = (a: number) => { setAno(a); carregar(a); };
+  const resumoAno = anos.find(x => x.ano === ano);
+  const apagar = async (r: any) => {
+    await supabase.rpc('meu_historico_apagar', { p_dia: r.dia, p_livro: r.livro, p_capitulo: r.capitulo });
+    setItems(prev => prev.filter(x => !(x.dia === r.dia && x.livro === r.livro && x.capitulo === r.capitulo)));
+    supabase.rpc('meus_anos_biblia').then(({ data }) => setAnos(Array.isArray(data) ? data : []));
+    onMudou();
+  };
+  const zerar = () => Alert.alert(t('perfil.zerarHistoricoTitulo'), t('perfil.zerarHistoricoMsg'), [
+    { text: t('common.cancelar'), style: 'cancel' },
+    { text: t('perfil.zerar'), style: 'destructive', onPress: async () => {
+      await supabase.rpc('meu_historico_zerar'); setItems([]); setAnos([]); onMudou();
+    } },
+  ]);
 
   // `dia` vem como AAAA-MM-DD (data de Londres): monta a data sem fuso para nao voltar um dia.
   const formatarData = (dia: string) => {
@@ -403,6 +615,23 @@ function ReadingHistoryModal({ visible, userId, onClose }: {
             <Text style={lm.title}>{t('perfil.historicoDeEstudos')}</Text>
             <TouchableOpacity onPress={onClose}><Ionicons name="close" size={22} color={C.textMuted} /></TouchableOpacity>
           </View>
+          {anos.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, marginBottom: 12 }} contentContainerStyle={{ gap: 8 }}>
+              {anos.map(a => (
+                <TouchableOpacity key={a.ano} onPress={() => trocarAno(a.ano)}
+                  style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 14, backgroundColor: a.ano === ano ? C.primary : C.surfaceAlt }}>
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: a.ano === ano ? '#fff' : C.text }}>{a.ano}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+          {!!resumoAno && (
+            <View style={{ backgroundColor: C.surfaceAlt, borderRadius: 12, padding: 12, marginBottom: 12, borderWidth: 1, borderColor: C.border }}>
+              <Text style={{ fontSize: 14, fontWeight: '700', color: C.text }}>
+                {t('perfil.resumoAno', { ano, capitulos: resumoAno.capitulos, planos: resumoAno.planos })}
+              </Text>
+            </View>
+          )}
           <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             {loading ? (
               <ActivityIndicator color={C.primary} style={{ marginVertical: 30 }} />
@@ -419,12 +648,22 @@ function ReadingHistoryModal({ visible, userId, onClose }: {
                       {formatarData(r.dia)}
                     </Text>
                   )}
-                  <View style={lm.item}>
-                    <Text style={[lm.itemText, { fontStyle: 'normal', fontWeight: '700' }]}>{r.livro} {r.capitulo}</Text>
-                    <Text style={lm.itemMeta}>{r.versao}</Text>
+                  <View style={[lm.item, { flexDirection: 'row', alignItems: 'center' }]}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[lm.itemText, { fontStyle: 'normal', fontWeight: '700' }]}>{r.livro} {r.capitulo}</Text>
+                      <Text style={lm.itemMeta}>{r.versao}</Text>
+                    </View>
+                    <TouchableOpacity style={lm.deleteBtn} onPress={() => apagar(r)} hitSlop={8}>
+                      <Ionicons name="trash-outline" size={16} color={C.danger} />
+                    </TouchableOpacity>
                   </View>
                 </View>
               ))
+            )}
+            {!loading && items.length > 0 && (
+              <TouchableOpacity onPress={zerar} style={{ alignSelf: 'center', paddingVertical: 14 }}>
+                <Text style={{ fontSize: 13, fontWeight: '600', color: C.danger, textDecorationLine: 'underline' }}>{t('perfil.zerarHistorico')}</Text>
+              </TouchableOpacity>
             )}
             <View style={{ height: 10 }} />
           </ScrollView>
@@ -742,6 +981,15 @@ function buildDam(_C: Paleta) { return StyleSheet.create({
 export default function ProfileScreen() {
   const { t, i18n } = useTranslation();
   const navigation = useNavigation();
+  // Toque na retrospectiva de 1o de janeiro: abre o historico daquele ano.
+  const route = useRoute<any>();
+  useEffect(() => {
+    const ano = route.params?.abrirHistorico;
+    if (!ano) return;
+    setAnoHistorico(Number(ano));
+    setReadingHistoryVisible(true);
+    (navigation as any).setParams?.({ abrirHistorico: undefined });
+  }, [route.params?.abrirHistorico, route.params?.t]);
   const { user, isLoggedIn } = useAuth();
   const { papel, ehMembro, carregando: carregandoPapel } = useAcesso();
   const { isDark, mode, setMode } = useTheme();
@@ -823,7 +1071,11 @@ export default function ProfileScreen() {
     }
   };
   const [profile, setProfile] = useState<any>(null);
-  const [stats, setStats] = useState<{ estudos: number; versiculos: number; oracoes: number } | null>(null);
+  const [stats, setStats] = useState<{ ano: number; capitulos: number; notas: number; planos: number } | null>(null);
+  const [anoHistorico, setAnoHistorico] = useState<number | undefined>(undefined);
+  const [statsVersao, setStatsVersao] = useState(0);
+  const [notasVisible, setNotasVisible] = useState(false);
+  const [planosVisible, setPlanosVisible] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(false);
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [savedVersesVisible, setSavedVersesVisible] = useState(false);
@@ -876,22 +1128,15 @@ export default function ProfileScreen() {
     if (!user) { setStats(null); return; }
     let cancelado = false;
     (async () => {
-      const conta = (tabela: string) =>
-        supabase.from(tabela).select('id', { count: 'exact', head: true }).eq('user_id', user.id);
-      // 07/12/2026: capitulos lidos sem repeticao; versiculos = salvos + marcados/notas.
-      const [numeros, oracoes] = await Promise.all([
-        supabase.rpc('meus_numeros_biblia'), conta('prayer_requests'),
-      ]);
+      // 07/12/2026: Capitulos lidos (sem repeticao) · Notas · Planos concluidos.
+      const { data } = await supabase.rpc('meus_numeros_biblia');
       if (cancelado) return;
-      const n = (numeros.data ?? {}) as { capitulos?: number; versiculos?: number };
-      setStats({
-        estudos: n.capitulos ?? 0,
-        versiculos: n.versiculos ?? 0,
-        oracoes: oracoes.count ?? 0,
-      });
+      // Capitulos e planos contam o ano atual (07/12/2026); notas, desde sempre.
+      const n = (data ?? {}) as { ano?: number; capitulos?: number; notas?: number; planos?: number };
+      setStats({ ano: n.ano ?? new Date().getFullYear(), capitulos: n.capitulos ?? 0, notas: n.notas ?? 0, planos: n.planos ?? 0 });
     })();
     return () => { cancelado = true; };
-  }, [user?.id]);
+  }, [user?.id, statsVersao]);
 
   const handleTrocarFoto = async () => {
     if (!isLoggedIn || !user) {
@@ -1152,15 +1397,16 @@ export default function ProfileScreen() {
         {/* Stats */}
         <View style={styles.statsRow}>
           {/* Visitante sem conta continua vendo '—': não há o que contar. */}
+          {/* Cada numero abre a sua lista (com apagar e zerar). */}
           {[
-            { value: stats ? String(stats.estudos) : '—', label: t('perfil.statEstudos') },
-            { value: stats ? String(stats.versiculos) : '—', label: t('perfil.statVersiculos') },
-            { value: stats ? String(stats.oracoes) : '—', label: t('perfil.statOracoes') },
+            { value: stats ? String(stats.capitulos) : '—', label: stats ? t('perfil.statCapitulosAno', { ano: stats.ano }) : t('perfil.statEstudos'), abrir: () => { setAnoHistorico(undefined); setReadingHistoryVisible(true); } },
+            { value: stats ? String(stats.notas) : '—', label: t('perfil.statNotas'), abrir: () => setNotasVisible(true) },
+            { value: stats ? String(stats.planos) : '—', label: stats ? t('perfil.statPlanosAno', { ano: stats.ano }) : t('perfil.statPlanos'), abrir: () => setPlanosVisible(true) },
           ].map(stat => (
-            <View key={stat.label} style={styles.statItem}>
+            <TouchableOpacity key={stat.label} style={styles.statItem} disabled={!stats} onPress={stat.abrir} activeOpacity={0.7}>
               <Text style={styles.statValue}>{stat.value}</Text>
               <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
+            </TouchableOpacity>
           ))}
         </View>
 
@@ -1227,12 +1473,26 @@ export default function ProfileScreen() {
       <SavedVersesModal
         visible={savedVersesVisible}
         userId={user?.id}
-        onClose={() => setSavedVersesVisible(false)}
+        onClose={() => { setSavedVersesVisible(false); setStatsVersao(v => v + 1); }}
       />
       <ReadingHistoryModal
         visible={readingHistoryVisible}
         userId={user?.id}
         onClose={() => setReadingHistoryVisible(false)}
+        onMudou={() => setStatsVersao(v => v + 1)}
+        anoInicial={anoHistorico}
+      />
+      <NotasModal
+        visible={notasVisible}
+        userId={user?.id}
+        onClose={() => setNotasVisible(false)}
+        onMudou={() => setStatsVersao(v => v + 1)}
+      />
+      <PlanosConcluidosModal
+        visible={planosVisible}
+        userId={user?.id}
+        onClose={() => setPlanosVisible(false)}
+        onMudou={() => setStatsVersao(v => v + 1)}
       />
       <PrayerRequestsModal
         visible={prayerVisible}
@@ -1278,7 +1538,7 @@ function buildStyles(C: Paleta) { return StyleSheet.create({
   statsRow: { flexDirection: 'row', marginHorizontal: 20, marginTop: 12, backgroundColor: C.surface, borderRadius: 14, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
   statItem: { flex: 1, alignItems: 'center', paddingVertical: 14, borderRightWidth: 1, borderRightColor: C.border },
   statValue: { fontSize: 22, fontWeight: '700', color: C.icone },
-  statLabel: { fontSize: 12, color: C.textMuted, marginTop: 2 },
+  statLabel: { fontSize: 11, color: C.textMuted, marginTop: 2, textAlign: 'center', paddingHorizontal: 4, lineHeight: 14 },
   loginCta: { flexDirection: 'row', alignItems: 'center', gap: 12, marginHorizontal: 20, marginTop: 12, backgroundColor: C.surface, borderRadius: 14, padding: 14, borderWidth: 1, borderColor: C.border },
   loginCtaTitle: { fontSize: 14, fontWeight: '700', color: C.text },
   loginCtaSub: { fontSize: 12, color: C.textMuted, marginTop: 2 },

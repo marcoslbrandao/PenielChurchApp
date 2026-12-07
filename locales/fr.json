@@ -2611,5 +2611,27 @@
       "biblia-365": "De la Genèse à l'Apocalypse, 3 à 4 chapitres par jour.",
       "biblia-365-at-nt": "Chaque jour un passage de l'Ancien et un du Nouveau Testament."
     }
+  },
+  "planosAdmin": {
+    "criar": "Créer un plan thématique",
+    "editar": "Modifier le plan",
+    "novo": "Nouveau plan thématique",
+    "titulo": "Titre",
+    "tituloEx": "Ex. : Vaincre l'anxiété",
+    "descricao": "Description (affichée dans la liste)",
+    "descricaoEx": "Ex. : 7 jours avec ce que la Bible dit de l'anxiété.",
+    "numeroDias": "Nombre de jours",
+    "publicado": "Publié",
+    "rascunho": "Brouillon",
+    "ajudaLeituras": "Pour chaque jour, écrivez les lectures séparées par des points-virgules : « Ésaïe 9:1-7; Luc 2 » ou « Matthieu 5-7 ». Le texte du jour est facultatif. Tant qu'il est en Brouillon, seuls les Admins voient le plan.",
+    "textoDia": "Texte du jour (facultatif)",
+    "faltaTitulo": "Donnez un titre au plan.",
+    "diasInvalidos": "Le plan doit avoir de 1 à 400 jours.",
+    "naoEntendi": "Lectures non comprises",
+    "naoEntendiTrecho": "Non compris : {{trecho}}",
+    "diasVazios": "Pour publier, chaque jour doit avoir une lecture ou un texte. Manquent :",
+    "excluir": "Supprimer le plan",
+    "excluirTitulo": "Supprimer le plan ?",
+    "excluirMsg": "Le plan sort de la liste et la progression de ceux qui le suivaient est effacée. Action irréversible."
   }
 }

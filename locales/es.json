@@ -2611,5 +2611,27 @@
       "biblia-365": "De Génesis a Apocalipsis, 3 a 4 capítulos por día.",
       "biblia-365-at-nt": "Cada día un pasaje del Antiguo y uno del Nuevo Testamento."
     }
+  },
+  "planosAdmin": {
+    "criar": "Crear plan temático",
+    "editar": "Editar plan",
+    "novo": "Nuevo plan temático",
+    "titulo": "Título",
+    "tituloEx": "Ej.: Venciendo la ansiedad",
+    "descricao": "Descripción (aparece en la lista de planes)",
+    "descricaoEx": "Ej.: 7 días con lo que la Biblia dice sobre la ansiedad.",
+    "numeroDias": "Número de días",
+    "publicado": "Publicado",
+    "rascunho": "Borrador",
+    "ajudaLeituras": "En cada día, escribe las lecturas separadas por punto y coma: \"Isaías 9:1-7; Lucas 2\" o \"Mateo 5-7\". El texto del día es opcional. Mientras sea Borrador, solo los Admins ven el plan.",
+    "textoDia": "Texto del día (opcional)",
+    "faltaTitulo": "Ponle un título al plan.",
+    "diasInvalidos": "El plan necesita de 1 a 400 días.",
+    "naoEntendi": "No entendí estas lecturas",
+    "naoEntendiTrecho": "No entendí: {{trecho}}",
+    "diasVazios": "Para publicar, todos los días necesitan lectura o texto. Faltan:",
+    "excluir": "Eliminar plan",
+    "excluirTitulo": "¿Eliminar el plan?",
+    "excluirMsg": "El plan sale de la lista y se borra el progreso de quien lo seguía. No se puede deshacer."
   }
 }

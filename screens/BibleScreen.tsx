@@ -14,7 +14,7 @@ import { enviarCartaoPara } from '../lib/chatCartoes';
 import { livrosAT, livrosNT, Livro } from '../lib/bibliaLivros';
 import { useTheme } from '../lib/theme';
 import { usePlanoLeitura, planoParaLeitor, PlanoCard } from '../components/PlanosLeitura';
-import { livroDoTrecho, type Trecho } from '../lib/planosLeitura';
+import { livroDoTrecho, versosDoTrecho, type Trecho } from '../lib/planosLeitura';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // LeitorModal (tela de leitura) tem paleta propria: Creme ou Noite (marrom),
@@ -832,11 +832,15 @@ export default function BibleScreen() {
   const planoLeitura = usePlanoLeitura(user?.id);
   // Dia do plano aberto no leitor (null = leitor aberto por outro caminho).
   const [diaAbertoNoPlano, setDiaAbertoNoPlano] = useState<number | null>(null);
+  // Versiculos do trecho do plano (ex.: Isaias 9:1-7), destacados ao abrir.
+  const [destaqueAbertura, setDestaqueAbertura] = useState<number[] | undefined>(undefined);
 
   const abrirTrechoDoPlano = (dia: number, trecho: Trecho) => {
     const livro = livroDoTrecho(trecho);
     if (!livro) return;
     setDiaAbertoNoPlano(dia);
+    const versos = versosDoTrecho(trecho);
+    setDestaqueAbertura(versos.length ? versos : undefined);
     setCapAbertura(trecho.de);
     setLivroAberto(livro);
   };
@@ -1041,7 +1045,8 @@ export default function BibleScreen() {
         versao={versaoSelecionada}
         capInicial={capAbertura}
         plano={planoNoLeitor}
-        onClose={() => { setLivroAberto(null); setCapAbertura(undefined); setDiaAbertoNoPlano(null); }}
+        destaque={destaqueAbertura}
+        onClose={() => { setLivroAberto(null); setCapAbertura(undefined); setDiaAbertoNoPlano(null); setDestaqueAbertura(undefined); }}
       />
     </View>
   );

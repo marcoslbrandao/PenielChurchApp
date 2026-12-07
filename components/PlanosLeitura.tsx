@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
+import PlanoTematicoEditor from './PlanoTematicoEditor';
 import { diasDoPlano, rotuloDia, rotuloTrecho, capituloNoDia, type DiaDoPlano, type Trecho } from '../lib/planosLeitura';
 
 export type PlanoEstado = {
@@ -17,7 +18,7 @@ export type PlanoEstado = {
 };
 export type PlanoCatalogo = {
   id: string; titulo: string; descricao: string | null; dias: number;
-  tipo: 'gerado' | 'tematico'; da_igreja: boolean; leitores: number; meu_dia: number | null;
+  tipo: 'gerado' | 'tematico'; da_igreja: boolean; ativo?: boolean; leitores: number; meu_dia: number | null;
 };
 export type PaletaPlano = {
   cardBg: string; cardBorder: string; chipBg: string; textPrimary: string; textMuted: string;
@@ -316,6 +317,8 @@ function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, on
   const { t } = useTranslation();
   const st = useMemo(() => estilos(C), [C]);
   const [salvando, setSalvando] = useState(false);
+  // Editor de plano tematico (so Admin): undefined = fechado, null = plano novo.
+  const [editando, setEditando] = useState<string | null | undefined>(undefined);
 
   const definirDaIgreja = async (p: PlanoCatalogo) => {
     setSalvando(true);
@@ -335,11 +338,18 @@ function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, on
           </View>
           {salvando && <ActivityIndicator color={C.planoMarca} style={{ marginBottom: 8 }} />}
           <ScrollView showsVerticalScrollIndicator={false}>
+            {ehAdmin && (
+              <TouchableOpacity style={st.criar} onPress={() => setEditando(null)}>
+                <Ionicons name="add-circle-outline" size={18} color={C.planoMarca} />
+                <Text style={st.criarTexto}>{t('planosAdmin.criar')}</Text>
+              </TouchableOpacity>
+            )}
             {catalogo.map(p => {
               const eAtual = p.id === atual;
               return (
                 <TouchableOpacity key={p.id} style={[st.opcao, eAtual && st.opcaoAtual]} onPress={() => (eAtual ? onFechar() : onEscolher(p.id))}>
                   {p.da_igreja && <Text style={st.igrejaSelo}>{t('planos.daIgreja')}</Text>}
+                  {p.ativo === false && <Text style={st.rascunhoSelo}>{t('planosAdmin.rascunho')}</Text>}
                   <Text style={st.opcaoTitulo}>{tituloDoPlano(t, p)}</Text>
                   {!!descricaoDoPlano(t, p) && <Text style={st.opcaoDesc}>{descricaoDoPlano(t, p)}</Text>}
                   <Text style={st.opcaoInfo}>
@@ -348,9 +358,18 @@ function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, on
                     {eAtual ? `  ·  ${t('planos.atual')}` : p.meu_dia && p.meu_dia > 1 ? `  ·  ${t('planos.voceParou', { dia: Math.min(p.meu_dia, p.dias) })}` : ''}
                   </Text>
                   {ehAdmin && (
-                    <TouchableOpacity onPress={() => definirDaIgreja(p)} disabled={salvando} hitSlop={6} style={{ marginTop: 8, alignSelf: 'flex-start' }}>
-                      <Text style={st.adminLink}>{p.da_igreja ? t('planos.tirarDaIgreja') : t('planos.tornarDaIgreja')}</Text>
-                    </TouchableOpacity>
+                    <View style={{ flexDirection: 'row', gap: 18, marginTop: 8 }}>
+                      {p.ativo !== false && (
+                        <TouchableOpacity onPress={() => definirDaIgreja(p)} disabled={salvando} hitSlop={6}>
+                          <Text style={st.adminLink}>{p.da_igreja ? t('planos.tirarDaIgreja') : t('planos.tornarDaIgreja')}</Text>
+                        </TouchableOpacity>
+                      )}
+                      {p.tipo === 'tematico' && (
+                        <TouchableOpacity onPress={() => setEditando(p.id)} hitSlop={6}>
+                          <Text style={st.adminLink}>{t('planosAdmin.editar')}</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
                   )}
                 </TouchableOpacity>
               );
@@ -364,6 +383,10 @@ function EscolherPlanoModal({ visivel, C, catalogo, atual, ehAdmin, onFechar, on
           </ScrollView>
         </View>
       </View>
+      {ehAdmin && (
+        <PlanoTematicoEditor visivel={editando !== undefined} planoId={editando ?? null} C={C}
+          onFechar={() => setEditando(undefined)} onSalvo={onRecarregar} />
+      )}
     </Modal>
   );
 }
@@ -410,5 +433,8 @@ function estilos(C: PaletaPlano) { return StyleSheet.create({
   opcaoDesc: { fontSize: 12, color: C.textMuted, marginTop: 3, lineHeight: 17 },
   opcaoInfo: { fontSize: 11, color: C.textMuted, marginTop: 6 },
   adminLink: { fontSize: 12, fontWeight: '600', color: C.planoMarca, textDecorationLine: 'underline' },
+  criar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1.5, borderStyle: 'dashed', borderColor: C.planoMarca, marginBottom: 10 },
+  criarTexto: { fontSize: 13, fontWeight: '700', color: C.planoMarca },
+  rascunhoSelo: { fontSize: 10, fontWeight: '700', color: C.textMuted, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 3 },
   pararTexto: { fontSize: 13, fontWeight: '600', color: C.textMuted, textDecorationLine: 'underline' },
 }); }

@@ -2664,5 +2664,27 @@
       "biblia-365": "De Gênesis a Apocalipse, 3 a 4 capítulos por dia.",
       "biblia-365-at-nt": "Todo dia um trecho do Antigo e um do Novo Testamento."
     }
+  },
+  "planosAdmin": {
+    "criar": "Criar plano temático",
+    "editar": "Editar plano",
+    "novo": "Novo plano temático",
+    "titulo": "Título",
+    "tituloEx": "Ex.: Vencendo a ansiedade",
+    "descricao": "Descrição (aparece na lista de planos)",
+    "descricaoEx": "Ex.: 7 dias com o que a Bíblia diz sobre a ansiedade.",
+    "numeroDias": "Número de dias",
+    "publicado": "Publicado",
+    "rascunho": "Rascunho",
+    "ajudaLeituras": "Em cada dia, escreva as leituras separadas por ponto e vírgula: \"Isaías 9:1-7; Lucas 2\" ou \"Mateus 5-7\". O texto do dia é opcional (uma reflexão curta, uma pergunta, uma oração). Enquanto estiver como Rascunho, só os Admins veem o plano.",
+    "textoDia": "Texto do dia (opcional)",
+    "faltaTitulo": "Dê um título ao plano.",
+    "diasInvalidos": "O plano precisa ter de 1 a 400 dias.",
+    "naoEntendi": "Não entendi estas leituras",
+    "naoEntendiTrecho": "Não entendi: {{trecho}}",
+    "diasVazios": "Para publicar, todos os dias precisam de leitura ou texto. Faltam:",
+    "excluir": "Excluir plano",
+    "excluirTitulo": "Excluir o plano?",
+    "excluirMsg": "O plano some da lista e o progresso de quem estava nele é apagado. Isso não pode ser desfeito."
   }
 }

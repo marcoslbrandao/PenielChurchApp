@@ -7,10 +7,12 @@
 // O progresso de cada pessoa fica em `planos_progresso` (RPCs plano_*).
 
 import { livrosAT, livrosNT, Livro } from './bibliaLivros';
+import { segmentarReferencias } from './referenciasBiblicas';
 
 export type Capitulo = { livro: string; capitulo: number };
-/** Um trecho continuo do mesmo livro: "Genesis 1–3". */
-export type Trecho = { livro: string; de: number; ate: number };
+/** Um trecho continuo do mesmo livro: "Genesis 1–3", ou "Isaias 9:1–7"
+ *  (v1/v2 so quando e um capitulo so, com versiculos). */
+export type Trecho = { livro: string; de: number; ate: number; v1?: number; v2?: number };
 export type DiaDoPlano = Trecho[];
 
 const TODOS = [...livrosAT, ...livrosNT];
@@ -93,7 +95,45 @@ const langDe = (lang: string): LangKey =>
 export function rotuloTrecho(t: Trecho, lang: string): string {
   const l = livroPorSlug(t.livro);
   const nome = l ? l[langDe(lang)] : t.livro;
+  if (t.de === t.ate && t.v1) return `${nome} ${t.de}:${t.v1}${t.v2 && t.v2 !== t.v1 ? `–${t.v2}` : ''}`;
   return t.de === t.ate ? `${nome} ${t.de}` : `${nome} ${t.de}–${t.ate}`;
+}
+
+/** Versiculos destacados ao abrir o trecho no leitor (vazio = capitulo inteiro). */
+export function versosDoTrecho(t: Trecho): number[] {
+  if (!t.v1) return [];
+  const fim = t.v2 && t.v2 >= t.v1 ? t.v2 : t.v1;
+  return Array.from({ length: fim - t.v1 + 1 }, (_, i) => t.v1! + i);
+}
+
+/**
+ * Le as leituras de um dia digitadas pelo Admin, separadas por ";" ou linha:
+ * "Isaias 9:1-7; Lucas 2" ou "Mateus 5-7". Devolve os trechos e o que nao
+ * foi entendido (para avisar quem esta montando o plano).
+ */
+export function lerLeituras(texto: string): { trechos: Trecho[]; erros: string[] } {
+  const trechos: Trecho[] = [];
+  const erros: string[] = [];
+  texto.split(/[;\n]+/).map(x => x.trim()).filter(Boolean).forEach(parte => {
+    const ref = segmentarReferencias(parte).find(p => p.ref)?.ref;
+    const livro = ref ? TODOS[ref.livro] : undefined;
+    if (!ref || !livro) { erros.push(parte); return; }
+    // "Mateus 5-7": varios capitulos (o leitor de referencias so pega o primeiro)
+    const faixa = !ref.versos.length ? parte.match(/(\d+)\s*[-–]\s*(\d+)\s*$/) : null;
+    if (faixa) {
+      const de = Number(faixa[1]); const ate = Number(faixa[2]);
+      if (de === ref.capitulo && ate > de && ate <= livro.caps) { trechos.push({ livro: livro.slug, de, ate }); return; }
+    }
+    const t: Trecho = { livro: livro.slug, de: ref.capitulo, ate: ref.capitulo };
+    if (ref.versos.length) { t.v1 = Math.min(...ref.versos); t.v2 = Math.max(...ref.versos); }
+    trechos.push(t);
+  });
+  return { trechos, erros };
+}
+
+/** Trechos de volta para o texto editavel: "Isaias 9:1-7; Lucas 2". */
+export function leiturasEmTexto(trechos: Trecho[]): string {
+  return trechos.map(t => rotuloTrecho(t, 'pt').replace('–', '-')).join('; ');
 }
 
 /** "Gênesis 1–3 · Mateus 1". */

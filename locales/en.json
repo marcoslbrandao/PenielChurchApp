@@ -2664,5 +2664,27 @@
       "biblia-365": "Genesis to Revelation, 3 to 4 chapters a day.",
       "biblia-365-at-nt": "Every day a passage from the Old and one from the New Testament."
     }
+  },
+  "planosAdmin": {
+    "criar": "Create themed plan",
+    "editar": "Edit plan",
+    "novo": "New themed plan",
+    "titulo": "Title",
+    "tituloEx": "E.g. Overcoming anxiety",
+    "descricao": "Description (shown in the plan list)",
+    "descricaoEx": "E.g. 7 days with what the Bible says about anxiety.",
+    "numeroDias": "Number of days",
+    "publicado": "Published",
+    "rascunho": "Draft",
+    "ajudaLeituras": "For each day, write the readings separated by semicolons: \"Isaiah 9:1-7; Luke 2\" or \"Matthew 5-7\". The day's text is optional (a short reflection, a question, a prayer). While it's a Draft, only Admins see the plan.",
+    "textoDia": "Day's text (optional)",
+    "faltaTitulo": "Give the plan a title.",
+    "diasInvalidos": "The plan needs 1 to 400 days.",
+    "naoEntendi": "Couldn't read these passages",
+    "naoEntendiTrecho": "Couldn't read: {{trecho}}",
+    "diasVazios": "To publish, every day needs a reading or text. Missing:",
+    "excluir": "Delete plan",
+    "excluirTitulo": "Delete the plan?",
+    "excluirMsg": "The plan leaves the list and everyone's progress in it is deleted. This can't be undone."
   }
 }

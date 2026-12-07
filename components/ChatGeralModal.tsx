@@ -41,6 +41,7 @@ import { useEmojisFavoritos } from '../lib/emojisFavoritos';
 import { alternarNegrito, semFormatacao } from '../lib/negrito';
 import { useModeracaoChat, denunciarMensagem, barrarSeOfensivo } from '../lib/moderacao';
 import { BUCKET_CHAT_GERAL } from '../lib/chatGeral';
+import { TEXTO_CHAT_MAX } from '../lib/chatAnexos';
 import { type FonteChat, fonteIgreja, chaveDaFonte, deLinha, paraLinha, marcarLido, infoDaMensagem, type LinhaInfo } from '../lib/chatFonte';
 import { erroDaConversa } from '../lib/conversas';
 import { NavigationContext } from '@react-navigation/native';
@@ -923,7 +924,7 @@ export default function ChatGeralModal({
     if (barrarSeOfensivo(textoChecado, t)) return false;
     try {
       const id = await criarCartao(chave, tipo, dados);
-      await inserir({ tipo: 'texto', texto: textoDoCartao(tipo, dados).slice(0, 2000), cartao_id: id });
+      await inserir({ tipo: 'texto', texto: textoDoCartao(tipo, dados).slice(0, TEXTO_CHAT_MAX), cartao_id: id });
       return true;
     } catch (e: any) {
       const traduzido = erroDaConversa(t, e?.message);
@@ -1425,7 +1426,7 @@ export default function ChatGeralModal({
                   onSelectionChange={e => setSelecao(e.nativeEvent.selection)}
                   onFocus={conferirColar}
                   multiline
-                  maxLength={2000}
+                  maxLength={TEXTO_CHAT_MAX}
                 />
               )}
               {/* Campo vazio: o botão vira microfone, como no WhatsApp. O

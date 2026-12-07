@@ -13,6 +13,7 @@ import { supabase } from './supabase';
 import type { MensagemGeral } from './chatGeral';
 import { chaveDaFonte, paraLinha, type FonteChat } from './chatFonte';
 import { erroDaConversa } from './conversas';
+import { TEXTO_CHAT_MAX } from './chatAnexos';
 import type { TFunction } from 'i18next';
 
 export type TipoCartao = 'oracao' | 'evento' | 'versiculo' | 'contato';
@@ -80,7 +81,7 @@ export async function responderCartao(id: string, resposta: RespostaCartao | nul
 export async function enviarCartaoPara(t: TFunction, destino: FonteChat, tipo: TipoCartao, dados: object, userId: string, autorNome: string): Promise<void> {
   const id = await criarCartao(chaveDaFonte(destino), tipo, dados);
   const c = await lerCartao(id);
-  const texto = textoDoCartao(tipo, c?.dados ?? dados).slice(0, 2000);
+  const texto = textoDoCartao(tipo, c?.dados ?? dados).slice(0, TEXTO_CHAT_MAX);
   const { error } = await supabase.from(destino.tabela)
     .insert(paraLinha(destino, { tipo: 'texto', texto, cartao_id: id, resposta_a: null }, userId, autorNome));
   if (error) {
@@ -112,7 +113,7 @@ export async function idsFavoritos(chave: string): Promise<Set<string>> {
 export async function favoritar(chave: string, m: MensagemGeral, resumo: string, userId: string): Promise<boolean> {
   const { error } = await supabase.from('chat_favoritas').upsert({
     user_id: userId, mensagem_id: m.id, chave, autor_nome: m.autor_nome, tipo: m.tipo,
-    texto: (m.tipo === 'texto' ? m.texto : resumo)?.slice(0, 3000) ?? null, enviada_em: m.created_at,
+    texto: (m.tipo === 'texto' ? m.texto : resumo)?.slice(0, TEXTO_CHAT_MAX) ?? null, enviada_em: m.created_at,
   }, { onConflict: 'user_id,mensagem_id' });
   return !error;
 }

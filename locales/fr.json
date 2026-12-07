@@ -619,7 +619,11 @@
     "verPlanoCompleto": "Voir le plan complet",
     "ocultarPlano": "Masquer",
     "releiaOsSalmos": "Relire les Psaumes du plan",
-    "diaCurto": "Jour {{dia}}"
+    "diaCurto": "Jour {{dia}}",
+    "temaLeitura": "Lecture",
+    "temaAuto": "Automatique",
+    "temaCreme": "Crème",
+    "temaNoite": "Nuit"
   },
   "oferta": {
     "contribuaComAObra": "soutenez l'œuvre",

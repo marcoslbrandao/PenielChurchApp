@@ -54,6 +54,10 @@ export type MensagemComAnexo = {
   midia_duracao_ms?: number | null;
 };
 
+// Tamanho maximo do texto de uma mensagem em qualquer chat (07/12/2026; eram
+// 2000). Igual ao check do banco (20261207150000_chats_textos_longos.sql).
+export const TEXTO_CHAT_MAX = 10000;
+
 export const TEXTO_FOTO = '📷 Foto';
 export const TEXTO_VIDEO = '🎬 Vídeo';
 
@@ -274,7 +278,7 @@ export async function enviarCompartilhado(o: {
   const a = o.arquivo;
   if (!a) {
     if (!tx) return;
-    await o.inserir({ texto: tx.slice(0, 1000) });
+    await o.inserir({ texto: tx.slice(0, TEXTO_CHAT_MAX) });
     return;
   }
   const mime = (a.mime ?? '').toLowerCase();
@@ -316,7 +320,7 @@ export async function enviarCompartilhado(o: {
     };
   }
   try {
-    await o.inserir({ ...campos, texto: (tx || rotuloPadrao(campos.midia_tipo, campos.midia_nome, campos.midia_mime)).slice(0, 1000) });
+    await o.inserir({ ...campos, texto: (tx || rotuloPadrao(campos.midia_tipo, campos.midia_nome, campos.midia_mime)).slice(0, TEXTO_CHAT_MAX) });
   } catch (e) {
     apagarUpload(campos.midia_path);
     throw e;

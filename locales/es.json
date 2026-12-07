@@ -619,7 +619,11 @@
     "verPlanoCompleto": "Ver plan completo",
     "ocultarPlano": "Ocultar",
     "releiaOsSalmos": "Releer los Salmos del plan",
-    "diaCurto": "Día {{dia}}"
+    "diaCurto": "Día {{dia}}",
+    "temaLeitura": "Lectura",
+    "temaAuto": "Automático",
+    "temaCreme": "Crema",
+    "temaNoite": "Noche"
   },
   "oferta": {
     "contribuaComAObra": "contribuye con la obra",

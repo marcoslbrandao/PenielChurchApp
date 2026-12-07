@@ -619,7 +619,11 @@
     "verPlanoCompleto": "See full plan",
     "ocultarPlano": "Hide",
     "releiaOsSalmos": "Reread the plan's Psalms",
-    "diaCurto": "Day {{dia}}"
+    "diaCurto": "Day {{dia}}",
+    "temaLeitura": "Reading",
+    "temaAuto": "Automatic",
+    "temaCreme": "Cream",
+    "temaNoite": "Night"
   },
   "oferta": {
     "contribuaComAObra": "support the ministry",

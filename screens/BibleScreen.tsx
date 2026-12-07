@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Share, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Share, ActivityIndicator, KeyboardAvoidingView, Platform, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,8 +15,8 @@ import { livrosAT, livrosNT, Livro } from '../lib/bibliaLivros';
 import { useTheme } from '../lib/theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-// LeitorModal (tela de leitura) já é sempre escuro — funciona nos dois
-// temas sem mudar. Só a tela de escolha de livro/versão precisa de paleta.
+// LeitorModal (tela de leitura) tem paleta propria: Creme ou Noite (marrom),
+// escolhida no botao Aa (PALETAS_LEITOR). Esta e a da tela de livros/versao.
 function paletaBiblia(isDark: boolean) {
   return isDark ? {
     bg: '#0E0B22', cardBg: '#1C1940', cardBorder: '#332D5C', chipBg: '#241F4D',
@@ -102,6 +102,30 @@ const CORES_MARCACAO: { id: CorMarcacao; hex: string }[] = [
   { id: 'rosa', hex: '#F06BA8' },
 ];
 const hexDaCor = (cor: CorMarcacao | null) => CORES_MARCACAO.find(c => c.id === cor)?.hex ?? null;
+
+// Temas do leitor (07/12/2026): Creme (papel, letra grafite) e Noite (marrom
+// escuro, letra clara). "Automatico" segue o modo claro/escuro do app.
+type TemaLeitor = 'auto' | 'creme' | 'noite';
+const CHAVE_TEMA_LEITOR = '@biblia_tema_leitor';
+const PALETAS_LEITOR = {
+  creme: {
+    fundo: '#F6EFDF', barra: '#EFE5CF', textoForte: '#2E2A26', texto: '#33302B', notaTexto: '#5E574C',
+    textoSuave: '#6B6255', textoFraco: '#8C8374', icone: '#6B6255', iconeOff: 'rgba(60,50,30,0.2)',
+    borda: 'rgba(60,50,30,0.12)', chip: 'rgba(60,50,30,0.07)', bolinhaBorda: 'rgba(60,50,30,0.2)',
+    destaque: '#8A6A1F', destaqueFundo: 'rgba(138,106,31,0.1)', destaqueBorda: 'rgba(138,106,31,0.45)',
+    selecao: 'rgba(138,106,31,0.16)', botao: '#E9C46A', botaoTexto: '#2E2A26',
+    perigo: '#B03A2E', marcaAlpha: '70', statusBar: 'dark-content' as 'dark-content' | 'light-content',
+  },
+  noite: {
+    fundo: '#231D18', barra: '#2F2721', textoForte: '#FFF8EC', texto: 'rgba(255,248,236,0.9)', notaTexto: 'rgba(255,248,236,0.75)',
+    textoSuave: 'rgba(255,248,236,0.6)', textoFraco: 'rgba(255,248,236,0.45)', icone: 'rgba(255,248,236,0.7)', iconeOff: 'rgba(255,248,236,0.2)',
+    borda: 'rgba(255,248,236,0.1)', chip: 'rgba(255,248,236,0.08)', bolinhaBorda: 'rgba(255,248,236,0.25)',
+    destaque: '#E9C46A', destaqueFundo: 'rgba(233,196,106,0.12)', destaqueBorda: 'rgba(233,196,106,0.5)',
+    selecao: 'rgba(233,196,106,0.16)', botao: '#E9C46A', botaoTexto: '#231D18',
+    perigo: '#F08A7E', marcaAlpha: '40', statusBar: 'light-content' as 'dark-content' | 'light-content',
+  },
+};
+type PaletaLeitor = typeof PALETAS_LEITOR.creme;
 type LangKey = 'pt' | 'en' | 'es' | 'fr';
 
 function getLangKey(apiId: string): LangKey {
@@ -176,6 +200,21 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { isDark: appEscuro } = useTheme();
+  const [temaLeitor, setTemaLeitor] = useState<TemaLeitor>('auto');
+  const [mostrarTema, setMostrarTema] = useState(false);
+  useEffect(() => {
+    AsyncStorage.getItem(CHAVE_TEMA_LEITOR)
+      .then(v => { if (v === 'creme' || v === 'noite' || v === 'auto') setTemaLeitor(v); })
+      .catch(() => {});
+  }, [livro?.slug]);
+  const escolherTema = (tema: TemaLeitor) => {
+    setTemaLeitor(tema);
+    AsyncStorage.setItem(CHAVE_TEMA_LEITOR, tema).catch(() => {});
+  };
+  const temaEfetivo: 'creme' | 'noite' = temaLeitor === 'auto' ? (appEscuro ? 'noite' : 'creme') : temaLeitor;
+  const P = PALETAS_LEITOR[temaEfetivo];
+  const lr = useMemo(() => buildLr(P), [P]);
   const { ehMembro } = useAcesso();
   // "Enviar para um chat" (03/12/2026): o trecho vai como cartão de versículo.
   const [enviarParaChat, setEnviarParaChat] = useState(false);
@@ -436,15 +475,19 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
   return (
     <Modal visible={!!livro} animationType="slide" onRequestClose={onClose}>
       <View style={lr.container}>
+        <StatusBar barStyle={P.statusBar} />
         {/* Header */}
         <View style={[lr.header, { paddingTop: insets.top + 12 }]}>
           <TouchableOpacity onPress={onClose} style={lr.closeBtn}>
-            <Ionicons name="chevron-down" size={22} color="rgba(255,255,255,0.7)" />
+            <Ionicons name="chevron-down" size={22} color={P.icone} />
           </TouchableOpacity>
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text style={lr.headerTitle}>{nomeExibido}</Text>
             <Text style={lr.headerSub}>{t('biblia.capitulo')} {capitulo} · {versao.sigla}</Text>
           </View>
+          <TouchableOpacity onPress={() => setMostrarTema(m => !m)} style={lr.closeBtn} accessibilityLabel={t('biblia.temaLeitura')}>
+            <Text style={lr.aaTexto}>Aa</Text>
+          </TouchableOpacity>
           <TouchableOpacity onPress={() => {
             // Com versículo(s) selecionado(s), compartilha só o trecho;
             // sem seleção, mantém o comportamento antigo (capítulo inteiro).
@@ -467,9 +510,22 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
               Share.share({ message: `${nomeExibido} ${capitulo}\n\n${texto}\n\n— ${versao.sigla}\n\n${linhaCompartilharApp()}` });
             }
           }} style={lr.closeBtn}>
-            <Ionicons name="share-outline" size={20} color={versiculosSelecionados.length > 0 ? '#F5C842' : 'rgba(255,255,255,0.7)'} />
+            <Ionicons name="share-outline" size={20} color={versiculosSelecionados.length > 0 ? P.destaque : P.icone} />
           </TouchableOpacity>
         </View>
+
+        {mostrarTema && (
+          <View style={lr.temaBar}>
+            <Text style={lr.temaRotulo}>{t('biblia.temaLeitura')}</Text>
+            {(['auto', 'creme', 'noite'] as TemaLeitor[]).map(tm => (
+              <TouchableOpacity key={tm} style={[lr.temaChip, temaLeitor === tm && lr.temaChipAtivo]} onPress={() => escolherTema(tm)}>
+                <Text style={[lr.temaChipTexto, temaLeitor === tm && lr.temaChipTextoAtivo]}>
+                  {t(tm === 'auto' ? 'biblia.temaAuto' : tm === 'creme' ? 'biblia.temaCreme' : 'biblia.temaNoite')}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         {/* Barra de seleção — só aparece com pelo menos 1 versículo tocado */}
         {versiculosSelecionados.length > 0 && (
@@ -478,7 +534,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
               {t('biblia.versiculosSelecionados', { count: versiculosSelecionados.length })}
             </Text>
             <TouchableOpacity onPress={() => setVersiculosSelecionados([])} style={lr.selecaoLimpar}>
-              <Ionicons name="close-circle" size={14} color="#1A1740" />
+              <Ionicons name="close-circle" size={14} color={P.botaoTexto} />
               <Text style={lr.selecaoLimparTexto}>{t('biblia.limparSelecao')}</Text>
             </TouchableOpacity>
           </View>
@@ -493,7 +549,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
             {versiculosSelecionados.some(v => marcacoes[v]?.cor) && (
               <TouchableOpacity onPress={() => aplicarCor(null)} hitSlop={6} style={lr.corTirar}
                 accessibilityLabel={t('biblia.tirarMarcacao')}>
-                <Ionicons name="close" size={14} color="rgba(255,255,255,0.8)" />
+                <Ionicons name="close" size={14} color={P.icone} />
               </TouchableOpacity>
             )}
             <View style={{ flex: 1 }} />
@@ -502,7 +558,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
               disabled={versiculosSelecionados.length !== 1}
               onPress={() => abrirNota(versiculosSelecionados[0])}
             >
-              <Ionicons name="create-outline" size={15} color="#F5C842" />
+              <Ionicons name="create-outline" size={15} color={P.destaque} />
               <Text style={lr.notaBtnTexto}>
                 {versiculosSelecionados.length === 1 && marcacoes[versiculosSelecionados[0]]?.nota ? t('biblia.editarNota') : t('biblia.adicionarNota')}
               </Text>
@@ -513,7 +569,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
         {/* Navegação de capítulos */}
         <View style={lr.capNav}>
           <TouchableOpacity style={[lr.capBtn, capitulo <= 1 && lr.capBtnDisabled]} onPress={() => mudarCap(capitulo - 1)}>
-            <Ionicons name="chevron-back" size={18} color={capitulo <= 1 ? 'rgba(255,255,255,0.2)' : '#F5C842'} />
+            <Ionicons name="chevron-back" size={18} color={capitulo <= 1 ? P.iconeOff : P.destaque} />
           </TouchableOpacity>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={lr.capScroll}>
             {Array.from({ length: livro.caps }, (_, i) => i + 1).map(cap => (
@@ -527,7 +583,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
             ))}
           </ScrollView>
           <TouchableOpacity style={[lr.capBtn, capitulo >= livro.caps && lr.capBtnDisabled]} onPress={() => mudarCap(capitulo + 1)}>
-            <Ionicons name="chevron-forward" size={18} color={capitulo >= livro.caps ? 'rgba(255,255,255,0.2)' : '#F5C842'} />
+            <Ionicons name="chevron-forward" size={18} color={capitulo >= livro.caps ? P.iconeOff : P.destaque} />
           </TouchableOpacity>
         </View>
 
@@ -535,13 +591,13 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
         <ScrollView ref={scrollRef} contentContainerStyle={lr.scroll}>
           {loading && (
             <View style={lr.loadingWrap}>
-              <ActivityIndicator color="#F5C842" size="large" />
+              <ActivityIndicator color={P.destaque} size="large" />
               <Text style={lr.loadingText}>{t('midia.carregando')}</Text>
             </View>
           )}
           {!!error && (
             <View style={lr.errorWrap}>
-              <Ionicons name="alert-circle-outline" size={32} color="rgba(255,255,255,0.4)" />
+              <Ionicons name="alert-circle-outline" size={32} color={P.textoFraco} />
               <Text style={lr.errorText}>{error}</Text>
               <TouchableOpacity style={lr.retryBtn} onPress={() => buscarCapitulo(capitulo)}>
                 <Text style={lr.retryBtnText}>{t('biblia.tentarNovamente')}</Text>
@@ -550,7 +606,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
           )}
           {!loading && !error && doCache && (
             <View style={lr.cacheAviso}>
-              <Ionicons name="cloud-offline-outline" size={14} color="#F5C842" />
+              <Ionicons name="cloud-offline-outline" size={14} color={P.destaque} />
               <Text style={lr.cacheAvisoTexto}>{t('biblia.mostrandoSalvoLocalmente')}</Text>
             </View>
           )}
@@ -561,7 +617,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
             return (
               <TouchableOpacity
                 key={v.verse}
-                style={[lr.versoRow, !!corHex && { backgroundColor: corHex + '33' }, selecionado && lr.versoRowSelecionado]}
+                style={[lr.versoRow, !!corHex && { backgroundColor: corHex + P.marcaAlpha }, selecionado && lr.versoRowSelecionado]}
                 activeOpacity={0.7}
                 onPress={() => toggleVersiculo(v.verse)}
                 onLayout={e => {
@@ -578,7 +634,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
                   <Text style={lr.versoText}>{v.text.trim()}</Text>
                   {!!marca?.nota && (
                     <TouchableOpacity style={lr.notaVerso} onPress={() => abrirNota(v.verse)}>
-                      <Ionicons name="document-text-outline" size={13} color="#F5C842" style={{ marginTop: 2 }} />
+                      <Ionicons name="document-text-outline" size={13} color={P.destaque} style={{ marginTop: 2 }} />
                       <Text style={lr.notaVersoTexto} numberOfLines={3}>{marca.nota}</Text>
                     </TouchableOpacity>
                   )}
@@ -592,12 +648,12 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
           {!loading && !error && versos.length > 0 && plano && capitulo === plano.capitulo && (
             plano.estado === 'marcar' ? (
               <TouchableOpacity style={lr.planoLiBtn} onPress={plano.onMarcar}>
-                <Ionicons name="checkmark-circle-outline" size={18} color="#1A1740" />
+                <Ionicons name="checkmark-circle-outline" size={18} color={P.botaoTexto} />
                 <Text style={lr.planoLiTexto}>{t('biblia.liEsteSalmo')}</Text>
               </TouchableOpacity>
             ) : (
               <View style={lr.planoFeito}>
-                <Ionicons name="checkmark-circle" size={18} color="#F5C842" />
+                <Ionicons name="checkmark-circle" size={18} color={P.destaque} />
                 <Text style={lr.planoFeitoTexto}>{t('biblia.salmoMarcado')}</Text>
               </View>
             )
@@ -617,7 +673,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
                 autoFocus
                 maxLength={2000}
                 placeholder={t('biblia.notaPlaceholder')}
-                placeholderTextColor="rgba(255,255,255,0.4)"
+                placeholderTextColor={P.textoFraco}
                 value={notaEditando?.texto ?? ''}
                 onChangeText={texto => setNotaEditando(n => (n ? { ...n, texto } : n))}
               />
@@ -661,66 +717,73 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
   );
 }
 
-const lr = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#1A1740' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingBottom: 12, paddingHorizontal: 16, backgroundColor: '#1A1740', borderBottomWidth: 0.5, borderBottomColor: 'rgba(255,255,255,0.1)' },
+function buildLr(P: PaletaLeitor) { return StyleSheet.create({
+  container: { flex: 1, backgroundColor: P.fundo },
+  header: { flexDirection: 'row', alignItems: 'center', paddingBottom: 12, paddingHorizontal: 16, backgroundColor: P.fundo, borderBottomWidth: 0.5, borderBottomColor: P.borda },
   closeBtn: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 17, fontWeight: '700', color: '#fff' },
-  headerSub: { fontSize: 11, color: '#F5C842', marginTop: 2 },
-  capNav: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#241F5E', paddingVertical: 8 },
+  headerTitle: { fontSize: 17, fontWeight: '700', color: P.textoForte },
+  headerSub: { fontSize: 11, color: P.destaque, marginTop: 2 },
+  capNav: { flexDirection: 'row', alignItems: 'center', backgroundColor: P.barra, paddingVertical: 8 },
   capBtn: { paddingHorizontal: 12 },
   capBtnDisabled: { opacity: 0.3 },
   capScroll: { flexDirection: 'row', gap: 4, paddingHorizontal: 4 },
-  capNum: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.08)' },
-  capNumAtivo: { backgroundColor: '#F5C842' },
-  capNumText: { fontSize: 12, color: 'rgba(255,255,255,0.6)', fontWeight: '500' },
-  capNumTextAtivo: { color: '#1A1740', fontWeight: '800' },
+  capNum: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: P.chip },
+  capNumAtivo: { backgroundColor: P.botao },
+  capNumText: { fontSize: 12, color: P.textoSuave, fontWeight: '500' },
+  capNumTextAtivo: { color: P.botaoTexto, fontWeight: '800' },
   scroll: { padding: 20 },
-  planoLiBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#F5C842', borderRadius: 12, paddingVertical: 14, marginTop: 24 },
-  planoLiTexto: { fontSize: 14, fontWeight: '700', color: '#1A1740' },
-  planoFeito: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 14, marginTop: 24, backgroundColor: 'rgba(245,200,66,0.12)' },
-  planoFeitoTexto: { fontSize: 13, fontWeight: '600', color: '#F5C842', flexShrink: 1, textAlign: 'center' },
+  planoLiBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: P.botao, borderRadius: 12, paddingVertical: 14, marginTop: 24 },
+  planoLiTexto: { fontSize: 14, fontWeight: '700', color: P.botaoTexto },
+  planoFeito: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 14, marginTop: 24, backgroundColor: P.destaqueFundo },
+  planoFeitoTexto: { fontSize: 13, fontWeight: '600', color: P.destaque, flexShrink: 1, textAlign: 'center' },
   loadingWrap: { alignItems: 'center', paddingTop: 60, gap: 12 },
-  loadingText: { color: 'rgba(255,255,255,0.5)', fontSize: 14 },
+  loadingText: { color: P.textoFraco, fontSize: 14 },
   errorWrap: { alignItems: 'center', paddingTop: 60, gap: 12 },
-  errorText: { color: 'rgba(255,255,255,0.5)', fontSize: 14, textAlign: 'center', lineHeight: 22 },
-  retryBtn: { backgroundColor: 'rgba(245,200,66,0.2)', paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, marginTop: 8 },
-  cacheAviso: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(245,200,66,0.12)', borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 14 },
-  cacheAvisoTexto: { fontSize: 11.5, color: '#F5C842', flex: 1, lineHeight: 16 },
-  retryBtnText: { color: '#F5C842', fontWeight: '600' },
+  errorText: { color: P.textoFraco, fontSize: 14, textAlign: 'center', lineHeight: 22 },
+  retryBtn: { backgroundColor: P.destaqueFundo, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 20, marginTop: 8 },
+  cacheAviso: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: P.destaqueFundo, borderRadius: 10, paddingVertical: 8, paddingHorizontal: 12, marginBottom: 14 },
+  cacheAvisoTexto: { fontSize: 11.5, color: P.destaque, flex: 1, lineHeight: 16 },
+  retryBtnText: { color: P.destaque, fontWeight: '600' },
   versoRow: { flexDirection: 'row', marginBottom: 4, gap: 10, borderRadius: 8, padding: 4, marginHorizontal: -4 },
-  versoRowSelecionado: { backgroundColor: 'rgba(245,200,66,0.16)' },
-  versoNum: { fontSize: 11, color: '#F5C842', fontWeight: '700', width: 22, paddingTop: 2 },
-  versoNumSelecionado: { color: '#1A1740', backgroundColor: '#F5C842', borderRadius: 8, overflow: 'hidden', textAlign: 'center' },
-  versoText: { fontSize: 17, color: 'rgba(255,255,255,0.9)', lineHeight: 28, marginBottom: 8 },
-  notaVerso: { flexDirection: 'row', gap: 6, backgroundColor: 'rgba(245,200,66,0.1)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 8 },
-  notaVersoTexto: { flex: 1, fontSize: 13, color: 'rgba(255,255,255,0.75)', fontStyle: 'italic', lineHeight: 18 },
-  marcarBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#241F5E', borderBottomWidth: 0.5, borderBottomColor: 'rgba(255,255,255,0.1)' },
-  corBolinha: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
-  corTirar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
-  notaBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(245,200,66,0.5)' },
-  notaBtnTexto: { fontSize: 12, fontWeight: '700', color: '#F5C842' },
+  versoRowSelecionado: { backgroundColor: P.selecao },
+  versoNum: { fontSize: 11, color: P.destaque, fontWeight: '700', width: 22, paddingTop: 2 },
+  versoNumSelecionado: { color: P.botaoTexto, backgroundColor: P.botao, borderRadius: 8, overflow: 'hidden', textAlign: 'center' },
+  versoText: { fontSize: 17, color: P.texto, lineHeight: 28, marginBottom: 8 },
+  notaVerso: { flexDirection: 'row', gap: 6, backgroundColor: P.destaqueFundo, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 8 },
+  notaVersoTexto: { flex: 1, fontSize: 13, color: P.notaTexto, fontStyle: 'italic', lineHeight: 18 },
+  marcarBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: P.barra, borderBottomWidth: 0.5, borderBottomColor: P.borda },
+  corBolinha: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: P.bolinhaBorda },
+  corTirar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: P.textoFraco, alignItems: 'center', justifyContent: 'center' },
+  notaBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: P.destaqueBorda },
+  notaBtnTexto: { fontSize: 12, fontWeight: '700', color: P.destaque },
   notaFundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 },
-  notaCaixa: { backgroundColor: '#241F5E', borderRadius: 16, padding: 16 },
-  notaTitulo: { fontSize: 15, fontWeight: '700', color: '#fff', marginBottom: 10 },
-  notaInput: { minHeight: 120, maxHeight: 260, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, padding: 12, color: '#fff', fontSize: 15, textAlignVertical: 'top' },
+  notaCaixa: { backgroundColor: P.barra, borderRadius: 16, padding: 16 },
+  notaTitulo: { fontSize: 15, fontWeight: '700', color: P.textoForte, marginBottom: 10 },
+  notaInput: { minHeight: 120, maxHeight: 260, backgroundColor: P.chip, borderRadius: 10, padding: 12, color: P.textoForte, fontSize: 15, textAlignVertical: 'top' },
   notaAcoes: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
   notaApagar: { paddingVertical: 10, paddingHorizontal: 6 },
-  notaApagarTexto: { fontSize: 13, fontWeight: '600', color: '#F06B6B' },
+  notaApagarTexto: { fontSize: 13, fontWeight: '600', color: P.perigo },
   notaCancelar: { paddingVertical: 10, paddingHorizontal: 12 },
-  notaCancelarTexto: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
-  notaSalvar: { backgroundColor: '#F5C842', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 18 },
-  notaSalvarTexto: { fontSize: 13, fontWeight: '700', color: '#1A1740' },
-  copyright: { fontSize: 11, color: 'rgba(255,255,255,0.45)', lineHeight: 16, marginTop: 18, paddingTop: 12, borderTopWidth: 0.5, borderTopColor: 'rgba(255,255,255,0.12)' },
+  notaCancelarTexto: { fontSize: 13, fontWeight: '600', color: P.textoSuave },
+  notaSalvar: { backgroundColor: P.botao, borderRadius: 10, paddingVertical: 10, paddingHorizontal: 18 },
+  notaSalvarTexto: { fontSize: 13, fontWeight: '700', color: P.botaoTexto },
+  copyright: { fontSize: 11, color: P.textoFraco, lineHeight: 16, marginTop: 18, paddingTop: 12, borderTopWidth: 0.5, borderTopColor: P.borda },
   selecaoBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#241F5E', paddingHorizontal: 16, paddingVertical: 8,
-    borderBottomWidth: 0.5, borderBottomColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: P.barra, paddingHorizontal: 16, paddingVertical: 8,
+    borderBottomWidth: 0.5, borderBottomColor: P.borda,
   },
-  selecaoTexto: { fontSize: 12, fontWeight: '700', color: '#F5C842' },
-  selecaoLimpar: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#F5C842', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14 },
-  selecaoLimparTexto: { fontSize: 11, fontWeight: '700', color: '#1A1740' },
-});
+  selecaoTexto: { fontSize: 12, fontWeight: '700', color: P.destaque },
+  selecaoLimpar: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: P.botao, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 14 },
+  temaBar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: P.barra, borderBottomWidth: 0.5, borderBottomColor: P.borda },
+  temaRotulo: { fontSize: 12, fontWeight: '600', color: P.textoSuave, marginRight: 4 },
+  temaChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: P.chip },
+  temaChipAtivo: { backgroundColor: P.botao },
+  temaChipTexto: { fontSize: 12, fontWeight: '600', color: P.textoSuave },
+  temaChipTextoAtivo: { color: P.botaoTexto },
+  aaTexto: { fontSize: 15, fontWeight: '700', color: P.icone },
+  selecaoLimparTexto: { fontSize: 11, fontWeight: '700', color: P.botaoTexto },
+}); }
 
 // ─── Main Screen ──────────────────────────────────────────────────────────────
 export default function BibleScreen() {

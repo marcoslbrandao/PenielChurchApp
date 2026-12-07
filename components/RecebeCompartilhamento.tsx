@@ -12,7 +12,7 @@ import { useAcesso } from '../lib/acesso';
 import { useTheme } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { formatarTamanho, type Compartilhado } from '../lib/chatGeral';
-import { enviarCompartilhado } from '../lib/chatAnexos';
+import { enviarCompartilhado, TEXTO_CHAT_MAX } from '../lib/chatAnexos';
 import { primeiroLinkDeImagem } from '../lib/links';
 import { baixarImagemDoLink } from '../lib/imagemDoLink';
 import ChatGeralModal from './ChatGeralModal';
@@ -321,7 +321,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
                     value={legenda}
                     onChangeText={setLegenda}
                     multiline
-                    maxLength={1000}
+                    maxLength={TEXTO_CHAT_MAX}
                     editable={!enviando}
                   />
                   <TouchableOpacity

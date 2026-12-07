@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
 import { supabase } from '../lib/supabase';
 import PlanoTematicoEditor from './PlanoTematicoEditor';
+import PlanoLembrete from './PlanoLembrete';
 import { diasDoPlano, rotuloDia, rotuloTrecho, capituloNoDia, type DiaDoPlano, type Trecho } from '../lib/planosLeitura';
 
 export type PlanoEstado = {
@@ -104,8 +105,8 @@ export function planoParaLeitor(p: PlanoLeitura, diaAberto: number | null, onMar
 }
 
 // ── Cartao ────────────────────────────────────────────────────────────────────
-export function PlanoCard({ p, C, logado, ehAdmin, onAbrir, onPedirLogin }: {
-  p: PlanoLeitura; C: PaletaPlano; logado: boolean; ehAdmin: boolean;
+export function PlanoCard({ p, C, logado, ehAdmin, userId, onAbrir, onPedirLogin }: {
+  p: PlanoLeitura; C: PaletaPlano; logado: boolean; ehAdmin: boolean; userId?: string;
   onAbrir: (dia: number, trecho: Trecho) => void; onPedirLogin: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -275,6 +276,8 @@ export function PlanoCard({ p, C, logado, ehAdmin, onAbrir, onPedirLogin }: {
           <Text style={st.acaoTexto} numberOfLines={1}>{t('planos.trocar')}</Text>
         </TouchableOpacity>
       </View>
+
+      {!concluido && !!userId && <PlanoLembrete userId={userId} C={C} />}
 
       {concluido ? (
         <>

@@ -978,6 +978,7 @@ export default function BibleScreen() {
           C={C}
           logado={!!(isLoggedIn && user)}
           ehAdmin={ehAdmin}
+          userId={user?.id}
           onAbrir={abrirTrechoDoPlano}
           onPedirLogin={() => Alert.alert(t('biblia.facaLogin'), t('biblia.entreParaAcompanharPlano'))}
         />

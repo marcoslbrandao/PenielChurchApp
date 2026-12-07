@@ -127,6 +127,10 @@ export function destinoDaNotificacao(
       // Conversa privada (11/11/2026): abre a tela Conversas já na conversa.
       // Rota do Stack (modal), como Devocionais.
       return podeMembros ? { nome: 'Conversas', params: dados.id ? { abrir: dados.id } : undefined } : SININHO;
+    case 'plano_leitura':
+      // Lembrete diario do plano de leitura (07/12/2026): abre a aba Biblia,
+      // onde fica o cartao do plano.
+      return abaPrincipal('Biblia');
     case 'chat_igreja':
       // Push do Chat da Igreja (19/10/2026): abre a Home e já abre a janela
       // do chat. Só membro tem o cartão; quem perdeu o acesso cai no sininho.

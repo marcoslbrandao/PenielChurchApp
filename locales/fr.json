@@ -2610,7 +2610,15 @@
       "nt-260": "Un chapitre par jour. En lisant 5 jours par semaine, vous finissez en 1 an.",
       "biblia-365": "De la Genèse à l'Apocalypse, 3 à 4 chapitres par jour.",
       "biblia-365-at-nt": "Chaque jour un passage de l'Ancien et un du Nouveau Testament."
-    }
+    },
+    "lembreteAtivar": "Activer le rappel quotidien",
+    "lembreteAs": "Rappel chaque jour à {{hora}}",
+    "lembreteTitulo": "Rappel quotidien",
+    "lembreteAjuda": "Une notification par jour, à l'heure choisie, seulement tant que la lecture du jour n'est pas cochée. Les notifications doivent être activées dans votre Profil.",
+    "lembreteHora": "Heure",
+    "lembreteMinuto": "Minutes",
+    "lembreteSalvar": "Me le rappeler chaque jour à {{hora}}",
+    "lembreteDesligar": "Désactiver le rappel"
   },
   "planosAdmin": {
     "criar": "Créer un plan thématique",

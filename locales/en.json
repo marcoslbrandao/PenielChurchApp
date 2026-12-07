@@ -2663,7 +2663,15 @@
       "nt-260": "One chapter a day. Reading 5 days a week, you finish in a year.",
       "biblia-365": "Genesis to Revelation, 3 to 4 chapters a day.",
       "biblia-365-at-nt": "Every day a passage from the Old and one from the New Testament."
-    }
+    },
+    "lembreteAtivar": "Turn on daily reminder",
+    "lembreteAs": "Reminder every day at {{hora}}",
+    "lembreteTitulo": "Daily reminder",
+    "lembreteAjuda": "One notification a day, at the time you choose, only while today's reading isn't marked. Notifications must be on in your Profile.",
+    "lembreteHora": "Hour",
+    "lembreteMinuto": "Minutes",
+    "lembreteSalvar": "Remind me every day at {{hora}}",
+    "lembreteDesligar": "Turn off reminder"
   },
   "planosAdmin": {
     "criar": "Create themed plan",

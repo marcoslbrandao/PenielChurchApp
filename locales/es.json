@@ -596,7 +596,17 @@
     "salvoTitulo": "¡Guardado! 🔖",
     "salvoMsg": "Versículo guardado en tus favoritos.\n\nVe todos en tu Perfil.",
     "versiculosSelecionados": "{{count}} seleccionado(s)",
-    "limparSelecao": "Borrar selección"
+    "limparSelecao": "Borrar selección",
+    "sequenciaDias": "🔥 {{count}} días seguidos",
+    "continueDeOndeParou": "Hace {{count}} días que no lees. No pasa nada — continúa donde lo dejaste.",
+    "leituraFeitaHoje": "Lectura de hoy hecha. ¡Vuelve mañana!",
+    "amanhaSufixo": " — mañana",
+    "desfazer": "Deshacer",
+    "reiniciarConfirmTitulo": "¿Reiniciar el plan?",
+    "reiniciarConfirmMsg": "Tu progreso vuelve al Día 1. Esto no se puede deshacer.",
+    "liEsteSalmo": "Leí este Salmo — marcar en el plan",
+    "salmoMarcado": "Lectura de hoy marcada. Vuelve mañana para el próximo Salmo.",
+    "planoErro": "No se pudo actualizar el plan. Revisa tu internet e inténtalo de nuevo."
   },
   "oferta": {
     "contribuaComAObra": "contribuye con la obra",

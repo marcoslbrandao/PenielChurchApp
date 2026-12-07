@@ -596,7 +596,17 @@
     "salvoTitulo": "Saved! 🔖",
     "salvoMsg": "Verse saved to your favorites.\n\nSee them all in your Profile.",
     "versiculosSelecionados": "{{count}} selected",
-    "limparSelecao": "Clear selection"
+    "limparSelecao": "Clear selection",
+    "sequenciaDias": "🔥 {{count}} days in a row",
+    "continueDeOndeParou": "It's been {{count}} days since your last reading. No problem — pick up where you left off.",
+    "leituraFeitaHoje": "Today's reading done. See you tomorrow!",
+    "amanhaSufixo": " — tomorrow",
+    "desfazer": "Undo",
+    "reiniciarConfirmTitulo": "Restart the plan?",
+    "reiniciarConfirmMsg": "Your progress goes back to Day 1. This can't be undone.",
+    "liEsteSalmo": "I read this Psalm — mark it in the plan",
+    "salmoMarcado": "Today's reading marked. Come back tomorrow for the next Psalm.",
+    "planoErro": "Couldn't update the plan. Check your internet and try again."
   },
   "oferta": {
     "contribuaComAObra": "support the ministry",

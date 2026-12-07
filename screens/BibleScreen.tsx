@@ -1,8 +1,8 @@
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Share, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useRoute, useNavigation } from '@react-navigation/native';
+import { useRoute, useNavigation, useFocusEffect } from '@react-navigation/native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../lib/useAuth';
@@ -87,6 +87,10 @@ const PLANO_SALMOS = [
 ];
 
 type Verso = { book_name: string; chapter: number; verse: number; text: string };
+
+// Estado do plano devolvido pelas RPCs plano_salmos_* (data de Londres no
+// servidor — o app nao calcula "hoje" sozinho).
+type PlanoEstado = { dia_atual: number; lido_hoje: boolean; sequencia: number; dias_sem_ler: number | null };
 type LangKey = 'pt' | 'en' | 'es' | 'fr';
 
 function getLangKey(apiId: string): LangKey {
@@ -153,8 +157,11 @@ export function versaoPadraoDoIdioma(lang: string): Versao {
 // `destaque`: versiculos ja marcados ao abrir (ex.: tocou "Isaías 54:2" numa
 // Mensagem) — o leitor rola ate o primeiro e deixa os marcados em amarelo,
 // prontos para compartilhar so aquele trecho.
-export function LeitorModal({ livro, versao, capInicial, destaque, onClose }: {
+export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plano }: {
   livro: Livro | null; versao: Versao; capInicial?: number; destaque?: number[]; onClose: () => void;
+  // Aberto pelo plano de Salmos: no fim do capitulo do plano aparece
+  // "Li este Salmo" (ou a confirmacao, se ja marcou hoje).
+  plano?: { capitulo: number; estado: 'marcar' | 'feito'; onMarcar: () => void };
 }) {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -465,6 +472,19 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose }: {
           {!loading && !error && !!copyright && (
             <Text style={lr.copyright}>{copyright}</Text>
           )}
+          {!loading && !error && versos.length > 0 && plano && capitulo === plano.capitulo && (
+            plano.estado === 'marcar' ? (
+              <TouchableOpacity style={lr.planoLiBtn} onPress={plano.onMarcar}>
+                <Ionicons name="checkmark-circle-outline" size={18} color="#1A1740" />
+                <Text style={lr.planoLiTexto}>{t('biblia.liEsteSalmo')}</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={lr.planoFeito}>
+                <Ionicons name="checkmark-circle" size={18} color="#F5C842" />
+                <Text style={lr.planoFeitoTexto}>{t('biblia.salmoMarcado')}</Text>
+              </View>
+            )
+          )}
           <View style={{ height: 40 }} />
         </ScrollView>
       </View>
@@ -506,6 +526,10 @@ const lr = StyleSheet.create({
   capNumText: { fontSize: 12, color: 'rgba(255,255,255,0.6)', fontWeight: '500' },
   capNumTextAtivo: { color: '#1A1740', fontWeight: '800' },
   scroll: { padding: 20 },
+  planoLiBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#F5C842', borderRadius: 12, paddingVertical: 14, marginTop: 24 },
+  planoLiTexto: { fontSize: 14, fontWeight: '700', color: '#1A1740' },
+  planoFeito: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 12, paddingVertical: 14, marginTop: 24, backgroundColor: 'rgba(245,200,66,0.12)' },
+  planoFeitoTexto: { fontSize: 13, fontWeight: '600', color: '#F5C842', flexShrink: 1, textAlign: 'center' },
   loadingWrap: { alignItems: 'center', paddingTop: 60, gap: 12 },
   loadingText: { color: 'rgba(255,255,255,0.5)', fontSize: 14 },
   errorWrap: { alignItems: 'center', paddingTop: 60, gap: 12 },
@@ -573,58 +597,76 @@ export default function BibleScreen() {
   const [salvandoVersiculo, setSalvandoVersiculo] = useState(false);
 
   // ── Plano de leitura ──────────────────────────────────────────────────────
-  const [diaPlano, setDiaPlano] = useState<number | null>(null);
+  // Uma leitura por dia (07/12/2026): marcar so libera o proximo Salmo no dia
+  // seguinte, com sequencia de dias seguidos e "Desfazer" no mesmo dia. A
+  // linha so e criada na primeira marcacao (antes era criada so de abrir a aba).
+  const [plano, setPlano] = useState<PlanoEstado | null>(null);
+  const [planoOcupado, setPlanoOcupado] = useState(false);
+  // Dia do plano aberto no leitor (null = leitor aberto por outro caminho).
+  const [diaAbertoNoPlano, setDiaAbertoNoPlano] = useState<number | null>(null);
   const salmoLivro = livrosAT.find(l => l.slug === 'psalms') ?? null;
+  const totalPlano = PLANO_SALMOS.length;
 
-  useEffect(() => {
-    if (!user) { setDiaPlano(null); return; }
-    (async () => {
-      try {
-        const { data } = await supabase
-          .from('reading_plan_progress')
-          .select('dia_atual')
-          .eq('user_id', user.id)
-          .maybeSingle();
-        if (data) {
-          setDiaPlano(data.dia_atual);
-        } else {
-          await supabase.from('reading_plan_progress').insert({ user_id: user.id, dia_atual: 1 });
-          setDiaPlano(1);
-        }
-      } catch {
-        setDiaPlano(null);
-      }
-    })();
+  const carregarPlano = useCallback(async () => {
+    if (!user) { setPlano(null); return; }
+    const { data, error } = await supabase.rpc('plano_salmos_estado');
+    if (!error && data) setPlano(data as PlanoEstado);
   }, [user?.id]);
 
+  useEffect(() => { carregarPlano(); }, [carregarPlano]);
+  // A tela fica montada por dias: ao voltar para a aba, o "hoje" e conferido de novo.
+  useFocusEffect(useCallback(() => { carregarPlano(); }, [carregarPlano]));
+
   const abrirLeituraDoPlano = (dia: number) => {
-    if (!salmoLivro || dia < 1 || dia > PLANO_SALMOS.length) return;
+    if (!salmoLivro || dia < 1 || dia > totalPlano) return;
+    setDiaAbertoNoPlano(dia);
     setCapAbertura(PLANO_SALMOS[dia - 1]);
     setLivroAberto(salmoLivro);
   };
 
-  const marcarLeituraDeHoje = async () => {
+  const chamarPlano = async (fn: 'plano_salmos_marcar' | 'plano_salmos_desfazer' | 'plano_salmos_reiniciar') => {
+    if (planoOcupado) return;
+    setPlanoOcupado(true);
+    const { data, error } = await supabase.rpc(fn);
+    setPlanoOcupado(false);
+    if (error || !data) {
+      Alert.alert(t('biblia.erroAoSalvar'), t('biblia.planoErro'));
+      return;
+    }
+    setPlano(data as PlanoEstado);
+  };
+
+  const marcarLeituraDeHoje = () => {
     if (!isLoggedIn || !user) {
       Alert.alert(t('biblia.facaLogin'), t('biblia.entreParaAcompanharPlano'));
       return;
     }
-    if (diaPlano === null || diaPlano > PLANO_SALMOS.length) return;
-    const proximoDia = diaPlano + 1;
-    const { error } = await supabase
-      .from('reading_plan_progress')
-      .update({ dia_atual: proximoDia, atualizado_em: new Date().toISOString() })
-      .eq('user_id', user.id);
-    if (!error) setDiaPlano(proximoDia);
+    if (plano?.lido_hoje || (plano && plano.dia_atual > totalPlano)) return;
+    chamarPlano('plano_salmos_marcar');
   };
 
-  const reiniciarPlano = async () => {
+  const desfazerLeitura = () => chamarPlano('plano_salmos_desfazer');
+
+  const reiniciarPlano = () => {
     if (!user) return;
-    const { error } = await supabase
-      .from('reading_plan_progress')
-      .update({ dia_atual: 1, atualizado_em: new Date().toISOString() })
-      .eq('user_id', user.id);
-    if (!error) setDiaPlano(1);
+    Alert.alert(t('biblia.reiniciarConfirmTitulo'), t('biblia.reiniciarConfirmMsg'), [
+      { text: t('common.cancelar'), style: 'cancel' },
+      { text: t('biblia.reiniciarPlano'), style: 'destructive', onPress: () => chamarPlano('plano_salmos_reiniciar') },
+    ]);
   };
+
+  // Botao "Li este Salmo" no leitor: so no Salmo do dia, e so se ainda nao marcou hoje.
+  const planoNoLeitor = (() => {
+    if (diaAbertoNoPlano === null || !plano) return undefined;
+    const capitulo = PLANO_SALMOS[diaAbertoNoPlano - 1];
+    if (diaAbertoNoPlano === plano.dia_atual && !plano.lido_hoje) {
+      return { capitulo, estado: 'marcar' as const, onMarcar: marcarLeituraDeHoje };
+    }
+    if (diaAbertoNoPlano === plano.dia_atual - 1 && plano.lido_hoje) {
+      return { capitulo, estado: 'feito' as const, onMarcar: () => {} };
+    }
+    return undefined;
+  })();
 
   const livros = aba === 'AT' ? livrosAT : livrosNT;
   const langKey = getLangKey(versaoSelecionada.apiId);
@@ -750,7 +792,7 @@ export default function BibleScreen() {
 
         {/* Plano de leitura */}
         <View style={styles.planoCard}>
-          {diaPlano !== null && diaPlano > PLANO_SALMOS.length ? (
+          {plano !== null && plano.dia_atual > totalPlano ? (
             <>
               <View style={styles.planoTopo}>
                 <View>
@@ -759,52 +801,77 @@ export default function BibleScreen() {
                 </View>
                 <Ionicons name="trophy-outline" size={20} color="#F5C842" />
               </View>
-              <TouchableOpacity style={styles.planoReiniciarBtn} onPress={reiniciarPlano}>
+              {plano.lido_hoje && (
+                <TouchableOpacity style={styles.planoDesfazer} onPress={desfazerLeitura} disabled={planoOcupado}>
+                  <Text style={styles.planoDesfazerTexto}>{t('biblia.desfazer')}</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity style={styles.planoReiniciarBtn} onPress={reiniciarPlano} disabled={planoOcupado}>
                 <Ionicons name="refresh" size={14} color="#1A1740" />
                 <Text style={styles.planoReiniciarTexto}>{t('biblia.reiniciarPlano')}</Text>
               </TouchableOpacity>
             </>
-          ) : (
+          ) : (() => {
+            const dia = (plano?.dia_atual ?? 1);
+            const lidoHoje = !!plano?.lido_hoje;
+            return (
             <>
               <View style={styles.planoTopo}>
-                <View>
+                <View style={{ flex: 1 }}>
                   <Text style={styles.planoTitulo}>{t('biblia.planoTitulo')}</Text>
                   <Text style={styles.planoDia}>
-                    {diaPlano === null ? t('biblia.facaLoginParaAcompanhar') : t('biblia.diaXdeY', { dia: diaPlano, total: PLANO_SALMOS.length })}
+                    {!user ? t('biblia.facaLoginParaAcompanhar') : t('biblia.diaXdeY', { dia: lidoHoje ? dia - 1 : dia, total: totalPlano })}
+                    {!!plano && plano.sequencia >= 2 ? `  ·  ${t('biblia.sequenciaDias', { count: plano.sequencia })}` : ''}
                   </Text>
                 </View>
                 <Ionicons name="book-outline" size={20} color="rgba(255,255,255,0.4)" />
               </View>
               <View style={styles.progressoBarra}>
-                <View style={[styles.progressoFill, { width: `${((diaPlano ?? 1) - 1) / PLANO_SALMOS.length * 100}%` }]} />
+                <View style={[styles.progressoFill, { width: `${(dia - 1) / totalPlano * 100}%` }]} />
               </View>
+              {!lidoHoje && !!plano?.dias_sem_ler && plano.dias_sem_ler >= 2 && (
+                <Text style={styles.planoVolta}>{t('biblia.continueDeOndeParou', { count: plano.dias_sem_ler })}</Text>
+              )}
               <View style={styles.planoLeituras}>
-                {[diaPlano !== null && diaPlano > 1 ? diaPlano - 1 : null, diaPlano ?? 1]
+                {[dia > 1 ? dia - 1 : null, dia]
                   .filter((d): d is number => d !== null)
-                  .map((dia, idx, arr) => (
+                  .map((d, idx, arr) => (
                     <TouchableOpacity
-                      key={dia}
+                      key={d}
                       style={[styles.leituraItem, idx === arr.length - 1 && { borderBottomWidth: 0 }]}
-                      onPress={() => abrirLeituraDoPlano(dia)}
+                      onPress={() => abrirLeituraDoPlano(d)}
                     >
-                      <View style={[styles.check, dia < (diaPlano ?? 1) && styles.checkFeito]}>
-                        {dia < (diaPlano ?? 1)
+                      <View style={[styles.check, d < dia && styles.checkFeito]}>
+                        {d < dia
                           ? <Ionicons name="checkmark" size={12} color="#fff" />
                           : <Ionicons name="ellipse-outline" size={12} color="#534AB7" />}
                       </View>
-                      <Text style={[styles.leituraTexto, dia === diaPlano && { color: '#534AB7', fontWeight: '500' }]}>
-                        {t('biblia.salmo')} {PLANO_SALMOS[dia - 1]}{dia === diaPlano ? t('biblia.hojeSufixo') : ''}
+                      <Text style={[styles.leituraTexto, d === dia && !lidoHoje && { color: '#534AB7', fontWeight: '500' }]}>
+                        {t('biblia.salmo')} {PLANO_SALMOS[d - 1]}{d === dia ? (lidoHoje ? t('biblia.amanhaSufixo') : t('biblia.hojeSufixo')) : ''}
                       </Text>
                       <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.3)" />
                     </TouchableOpacity>
                   ))}
               </View>
-              <TouchableOpacity style={styles.planoMarcarBtn} onPress={marcarLeituraDeHoje}>
-                <Ionicons name="checkmark-circle-outline" size={16} color="#1A1740" />
-                <Text style={styles.planoMarcarTexto}>{t('biblia.marcarLeituraHoje')}</Text>
-              </TouchableOpacity>
+              {lidoHoje ? (
+                <View style={styles.planoFeitoLinha}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
+                    <Ionicons name="checkmark-circle" size={16} color="#F5C842" />
+                    <Text style={styles.planoFeitoTexto}>{t('biblia.leituraFeitaHoje')}</Text>
+                  </View>
+                  <TouchableOpacity onPress={desfazerLeitura} disabled={planoOcupado} hitSlop={10}>
+                    <Text style={styles.planoDesfazerTexto}>{t('biblia.desfazer')}</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <TouchableOpacity style={styles.planoMarcarBtn} onPress={marcarLeituraDeHoje} disabled={planoOcupado}>
+                  <Ionicons name="checkmark-circle-outline" size={16} color="#1A1740" />
+                  <Text style={styles.planoMarcarTexto}>{t('biblia.marcarLeituraHoje')}</Text>
+                </TouchableOpacity>
+              )}
             </>
-          )}
+            );
+          })()}
         </View>
 
         {/* Abas AT / NT — a busca de livro fica logo acima delas (antes ficava
@@ -851,7 +918,7 @@ export default function BibleScreen() {
               <TouchableOpacity
                 key={index}
                 style={styles.livroBtn}
-                onPress={() => { setCapAbertura(undefined); setLivroAberto(livro); }}
+                onPress={() => { setDiaAbertoNoPlano(null); setCapAbertura(undefined); setLivroAberto(livro); }}
                 activeOpacity={0.7}
               >
                 <Text style={styles.livroNome}>{nomeLivro(livro, langKey)}</Text>
@@ -869,7 +936,8 @@ export default function BibleScreen() {
         livro={livroAberto}
         versao={versaoSelecionada}
         capInicial={capAbertura}
-        onClose={() => { setLivroAberto(null); setCapAbertura(undefined); }}
+        plano={planoNoLeitor}
+        onClose={() => { setLivroAberto(null); setCapAbertura(undefined); setDiaAbertoNoPlano(null); }}
       />
     </View>
   );
@@ -926,6 +994,11 @@ function buildStyles(C: PaletaBiblia) { return StyleSheet.create({
   planoMarcarTexto: { fontSize: 13, fontWeight: '700', color: '#1A1740' },
   planoReiniciarBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#F5C842', borderRadius: 12, paddingVertical: 12, marginHorizontal: 14, marginBottom: 14 },
   planoReiniciarTexto: { fontSize: 13, fontWeight: '700', color: '#1A1740' },
+  planoVolta: { fontSize: 12, color: '#F5C842', marginHorizontal: 14, marginTop: 10, lineHeight: 17 },
+  planoFeitoLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: 'rgba(245,200,66,0.12)', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, marginHorizontal: 14, marginBottom: 14 },
+  planoFeitoTexto: { fontSize: 13, fontWeight: '600', color: '#F5C842', flexShrink: 1 },
+  planoDesfazer: { alignSelf: 'center', paddingVertical: 4, marginBottom: 8 },
+  planoDesfazerTexto: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.7)', textDecorationLine: 'underline' },
   abasContainer: { paddingHorizontal: 14 },
   abas: { flexDirection: 'row', backgroundColor: C.chipBg, borderRadius: 10, overflow: 'hidden', marginBottom: 12 },
   aba: { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: 10 },

@@ -596,7 +596,17 @@
     "salvoTitulo": "Enregistré ! 🔖",
     "salvoMsg": "Verset enregistré dans vos favoris.\n\nRetrouvez-les tous dans votre Profil.",
     "versiculosSelecionados": "{{count}} sélectionné(s)",
-    "limparSelecao": "Effacer la sélection"
+    "limparSelecao": "Effacer la sélection",
+    "sequenciaDias": "🔥 {{count}} jours d'affilée",
+    "continueDeOndeParou": "Cela fait {{count}} jours que vous n'avez pas lu. Pas de souci — reprenez là où vous vous êtes arrêté.",
+    "leituraFeitaHoje": "Lecture du jour faite. À demain !",
+    "amanhaSufixo": " — demain",
+    "desfazer": "Annuler",
+    "reiniciarConfirmTitulo": "Recommencer le plan ?",
+    "reiniciarConfirmMsg": "Votre progression revient au Jour 1. Cette action est irréversible.",
+    "liEsteSalmo": "J'ai lu ce Psaume — le cocher dans le plan",
+    "salmoMarcado": "Lecture du jour cochée. Revenez demain pour le Psaume suivant.",
+    "planoErro": "Impossible de mettre à jour le plan. Vérifiez votre connexion et réessayez."
   },
   "oferta": {
     "contribuaComAObra": "soutenez l'œuvre",

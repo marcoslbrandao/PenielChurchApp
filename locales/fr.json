@@ -606,7 +606,20 @@
     "reiniciarConfirmMsg": "Votre progression revient au Jour 1. Cette action est irréversible.",
     "liEsteSalmo": "J'ai lu ce Psaume — le cocher dans le plan",
     "salmoMarcado": "Lecture du jour cochée. Revenez demain pour le Psaume suivant.",
-    "planoErro": "Impossible de mettre à jour le plan. Vérifiez votre connexion et réessayez."
+    "planoErro": "Impossible de mettre à jour le plan. Vérifiez votre connexion et réessayez.",
+    "entreParaMarcar": "Connectez-vous dans l'onglet Membres pour surligner des versets et prendre des notes.",
+    "marcacaoErro": "Impossible d'enregistrer le surlignage. Vérifiez votre connexion et réessayez.",
+    "marcarCor": "Surligner avec cette couleur",
+    "tirarMarcacao": "Retirer le surlignage",
+    "adicionarNota": "Note",
+    "editarNota": "Modifier la note",
+    "notaEm": "Note sur {{ref}}",
+    "notaPlaceholder": "Écrivez ce que Dieu vous a dit dans ce verset…",
+    "apagarNota": "Supprimer la note",
+    "verPlanoCompleto": "Voir le plan complet",
+    "ocultarPlano": "Masquer",
+    "releiaOsSalmos": "Relire les Psaumes du plan",
+    "diaCurto": "Jour {{dia}}"
   },
   "oferta": {
     "contribuaComAObra": "soutenez l'œuvre",

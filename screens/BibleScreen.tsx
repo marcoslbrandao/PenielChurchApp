@@ -1,4 +1,4 @@
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Share, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, Alert, Share, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -91,6 +91,17 @@ type Verso = { book_name: string; chapter: number; verse: number; text: string }
 // Estado do plano devolvido pelas RPCs plano_salmos_* (data de Londres no
 // servidor — o app nao calcula "hoje" sozinho).
 type PlanoEstado = { dia_atual: number; lido_hoje: boolean; sequencia: number; dias_sem_ler: number | null };
+
+// Marcacoes e notas pessoais (tabela biblia_marcacoes, 07/12/2026).
+type CorMarcacao = 'amarelo' | 'verde' | 'azul' | 'rosa';
+type Marcacao = { cor: CorMarcacao | null; nota: string | null };
+const CORES_MARCACAO: { id: CorMarcacao; hex: string }[] = [
+  { id: 'amarelo', hex: '#F5C842' },
+  { id: 'verde', hex: '#4CC38A' },
+  { id: 'azul', hex: '#5AA9F0' },
+  { id: 'rosa', hex: '#F06BA8' },
+];
+const hexDaCor = (cor: CorMarcacao | null) => CORES_MARCACAO.find(c => c.id === cor)?.hex ?? null;
 type LangKey = 'pt' | 'en' | 'es' | 'fr';
 
 function getLangKey(apiId: string): LangKey {
@@ -188,6 +199,76 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
       prev.includes(num) ? prev.filter(n => n !== num) : [...prev, num].sort((a, b) => a - b)
     );
   };
+  // ── Marcacoes e notas (privadas, valem para todas as versoes) ──
+  const [marcacoes, setMarcacoes] = useState<Record<number, Marcacao>>({});
+  const [notaEditando, setNotaEditando] = useState<{ verso: number; texto: string } | null>(null);
+
+  useEffect(() => {
+    setMarcacoes({});
+    if (!user || !livro) return;
+    let ativo = true;
+    supabase.from('biblia_marcacoes')
+      .select('versiculo, cor, nota')
+      .eq('livro', livro.slug).eq('capitulo', capitulo)
+      .then(({ data }) => {
+        if (!ativo || !data) return;
+        const mapa: Record<number, Marcacao> = {};
+        data.forEach((m: any) => { mapa[m.versiculo] = { cor: m.cor, nota: m.nota }; });
+        setMarcacoes(mapa);
+      });
+    return () => { ativo = false; };
+  }, [user?.id, livro?.slug, capitulo]);
+
+  const pedirLogin = () => {
+    Alert.alert(t('biblia.facaLogin'), t('biblia.entreParaMarcar'));
+  };
+
+  // Grava (ou apaga, se ficou sem cor e sem nota) a marcacao de cada versiculo.
+  const gravarMarcacoes = async (versiculos: number[], mudar: (m: Marcacao) => Marcacao) => {
+    if (!user || !livro) return;
+    const anteriores = marcacoes;
+    const novas = { ...marcacoes };
+    const upserts: any[] = [];
+    const apagar: number[] = [];
+    versiculos.forEach(v => {
+      const m = mudar(marcacoes[v] ?? { cor: null, nota: null });
+      if (!m.cor && !m.nota) { delete novas[v]; apagar.push(v); }
+      else {
+        novas[v] = m;
+        upserts.push({ user_id: user.id, livro: livro.slug, capitulo, versiculo: v, cor: m.cor, nota: m.nota, atualizado_em: new Date().toISOString() });
+      }
+    });
+    setMarcacoes(novas);
+    const r1 = upserts.length ? await supabase.from('biblia_marcacoes').upsert(upserts) : { error: null };
+    const r2 = apagar.length
+      ? await supabase.from('biblia_marcacoes').delete()
+          .eq('user_id', user.id).eq('livro', livro.slug).eq('capitulo', capitulo).in('versiculo', apagar)
+      : { error: null };
+    if (r1.error || r2.error) {
+      setMarcacoes(anteriores);
+      Alert.alert(t('biblia.erroAoSalvar'), t('biblia.marcacaoErro'));
+    }
+  };
+
+  const aplicarCor = (cor: CorMarcacao | null) => {
+    if (!user) { pedirLogin(); return; }
+    gravarMarcacoes(versiculosSelecionados, m => ({ ...m, cor }));
+    setVersiculosSelecionados([]);
+  };
+
+  const abrirNota = (verso: number) => {
+    if (!user) { pedirLogin(); return; }
+    setNotaEditando({ verso, texto: marcacoes[verso]?.nota ?? '' });
+  };
+
+  const salvarNota = (texto: string | null) => {
+    if (!notaEditando) return;
+    const nota = texto && texto.trim() ? texto.trim().slice(0, 2000) : null;
+    gravarMarcacoes([notaEditando.verso], m => ({ ...m, nota }));
+    setNotaEditando(null);
+    setVersiculosSelecionados([]);
+  };
+
   const langKey = getLangKey(versao.apiId);
   const nomeExibido = livro ? nomeLivro(livro, langKey) : '';
 
@@ -402,6 +483,32 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
             </TouchableOpacity>
           </View>
         )}
+        {versiculosSelecionados.length > 0 && (
+          <View style={lr.marcarBar}>
+            {CORES_MARCACAO.map(c => (
+              <TouchableOpacity key={c.id} onPress={() => aplicarCor(c.id)} hitSlop={6}
+                accessibilityLabel={t('biblia.marcarCor')}
+                style={[lr.corBolinha, { backgroundColor: c.hex }]} />
+            ))}
+            {versiculosSelecionados.some(v => marcacoes[v]?.cor) && (
+              <TouchableOpacity onPress={() => aplicarCor(null)} hitSlop={6} style={lr.corTirar}
+                accessibilityLabel={t('biblia.tirarMarcacao')}>
+                <Ionicons name="close" size={14} color="rgba(255,255,255,0.8)" />
+              </TouchableOpacity>
+            )}
+            <View style={{ flex: 1 }} />
+            <TouchableOpacity
+              style={[lr.notaBtn, versiculosSelecionados.length !== 1 && { opacity: 0.35 }]}
+              disabled={versiculosSelecionados.length !== 1}
+              onPress={() => abrirNota(versiculosSelecionados[0])}
+            >
+              <Ionicons name="create-outline" size={15} color="#F5C842" />
+              <Text style={lr.notaBtnTexto}>
+                {versiculosSelecionados.length === 1 && marcacoes[versiculosSelecionados[0]]?.nota ? t('biblia.editarNota') : t('biblia.adicionarNota')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Navegação de capítulos */}
         <View style={lr.capNav}>
@@ -449,10 +556,12 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
           )}
           {!loading && !error && versos.map(v => {
             const selecionado = versiculosSelecionados.includes(v.verse);
+            const marca = marcacoes[v.verse];
+            const corHex = hexDaCor(marca?.cor ?? null);
             return (
               <TouchableOpacity
                 key={v.verse}
-                style={[lr.versoRow, selecionado && lr.versoRowSelecionado]}
+                style={[lr.versoRow, !!corHex && { backgroundColor: corHex + '33' }, selecionado && lr.versoRowSelecionado]}
                 activeOpacity={0.7}
                 onPress={() => toggleVersiculo(v.verse)}
                 onLayout={e => {
@@ -465,7 +574,15 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
                 }}
               >
                 <Text style={[lr.versoNum, selecionado && lr.versoNumSelecionado]}>{v.verse}</Text>
-                <Text style={lr.versoText}>{v.text.trim()}</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={lr.versoText}>{v.text.trim()}</Text>
+                  {!!marca?.nota && (
+                    <TouchableOpacity style={lr.notaVerso} onPress={() => abrirNota(v.verse)}>
+                      <Ionicons name="document-text-outline" size={13} color="#F5C842" style={{ marginTop: 2 }} />
+                      <Text style={lr.notaVersoTexto} numberOfLines={3}>{marca.nota}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
               </TouchableOpacity>
             );
           })}
@@ -488,6 +605,39 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
           <View style={{ height: 40 }} />
         </ScrollView>
       </View>
+        <Modal visible={!!notaEditando} transparent animationType="fade" onRequestClose={() => setNotaEditando(null)}>
+          <KeyboardAvoidingView style={lr.notaFundo} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+            <View style={lr.notaCaixa}>
+              <Text style={lr.notaTitulo}>
+                {t('biblia.notaEm', { ref: `${nomeExibido} ${capitulo}:${notaEditando?.verso ?? ''}` })}
+              </Text>
+              <TextInput
+                style={lr.notaInput}
+                multiline
+                autoFocus
+                maxLength={2000}
+                placeholder={t('biblia.notaPlaceholder')}
+                placeholderTextColor="rgba(255,255,255,0.4)"
+                value={notaEditando?.texto ?? ''}
+                onChangeText={texto => setNotaEditando(n => (n ? { ...n, texto } : n))}
+              />
+              <View style={lr.notaAcoes}>
+                {!!(notaEditando && marcacoes[notaEditando.verso]?.nota) && (
+                  <TouchableOpacity style={lr.notaApagar} onPress={() => salvarNota(null)}>
+                    <Text style={lr.notaApagarTexto}>{t('biblia.apagarNota')}</Text>
+                  </TouchableOpacity>
+                )}
+                <View style={{ flex: 1 }} />
+                <TouchableOpacity style={lr.notaCancelar} onPress={() => setNotaEditando(null)}>
+                  <Text style={lr.notaCancelarTexto}>{t('common.cancelar')}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={lr.notaSalvar} onPress={() => salvarNota(notaEditando?.texto ?? null)}>
+                  <Text style={lr.notaSalvarTexto}>{t('common.salvar')}</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </Modal>
         {!!user && (
           <EncaminharModal
             visivel={enviarParaChat}
@@ -542,7 +692,25 @@ const lr = StyleSheet.create({
   versoRowSelecionado: { backgroundColor: 'rgba(245,200,66,0.16)' },
   versoNum: { fontSize: 11, color: '#F5C842', fontWeight: '700', width: 22, paddingTop: 2 },
   versoNumSelecionado: { color: '#1A1740', backgroundColor: '#F5C842', borderRadius: 8, overflow: 'hidden', textAlign: 'center' },
-  versoText: { flex: 1, fontSize: 17, color: 'rgba(255,255,255,0.9)', lineHeight: 28, marginBottom: 8 },
+  versoText: { fontSize: 17, color: 'rgba(255,255,255,0.9)', lineHeight: 28, marginBottom: 8 },
+  notaVerso: { flexDirection: 'row', gap: 6, backgroundColor: 'rgba(245,200,66,0.1)', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 8 },
+  notaVersoTexto: { flex: 1, fontSize: 13, color: 'rgba(255,255,255,0.75)', fontStyle: 'italic', lineHeight: 18 },
+  marcarBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: '#241F5E', borderBottomWidth: 0.5, borderBottomColor: 'rgba(255,255,255,0.1)' },
+  corBolinha: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: 'rgba(255,255,255,0.25)' },
+  corTirar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.4)', alignItems: 'center', justifyContent: 'center' },
+  notaBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(245,200,66,0.5)' },
+  notaBtnTexto: { fontSize: 12, fontWeight: '700', color: '#F5C842' },
+  notaFundo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', padding: 20 },
+  notaCaixa: { backgroundColor: '#241F5E', borderRadius: 16, padding: 16 },
+  notaTitulo: { fontSize: 15, fontWeight: '700', color: '#fff', marginBottom: 10 },
+  notaInput: { minHeight: 120, maxHeight: 260, backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 10, padding: 12, color: '#fff', fontSize: 15, textAlignVertical: 'top' },
+  notaAcoes: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  notaApagar: { paddingVertical: 10, paddingHorizontal: 6 },
+  notaApagarTexto: { fontSize: 13, fontWeight: '600', color: '#F06B6B' },
+  notaCancelar: { paddingVertical: 10, paddingHorizontal: 12 },
+  notaCancelarTexto: { fontSize: 13, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
+  notaSalvar: { backgroundColor: '#F5C842', borderRadius: 10, paddingVertical: 10, paddingHorizontal: 18 },
+  notaSalvarTexto: { fontSize: 13, fontWeight: '700', color: '#1A1740' },
   copyright: { fontSize: 11, color: 'rgba(255,255,255,0.45)', lineHeight: 16, marginTop: 18, paddingTop: 12, borderTopWidth: 0.5, borderTopColor: 'rgba(255,255,255,0.12)' },
   selecaoBar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
@@ -604,6 +772,7 @@ export default function BibleScreen() {
   const [planoOcupado, setPlanoOcupado] = useState(false);
   // Dia do plano aberto no leitor (null = leitor aberto por outro caminho).
   const [diaAbertoNoPlano, setDiaAbertoNoPlano] = useState<number | null>(null);
+  const [verPlanoCompleto, setVerPlanoCompleto] = useState(false);
   const salmoLivro = livrosAT.find(l => l.slug === 'psalms') ?? null;
   const totalPlano = PLANO_SALMOS.length;
 
@@ -801,6 +970,24 @@ export default function BibleScreen() {
                 </View>
                 <Ionicons name="trophy-outline" size={20} color="#F5C842" />
               </View>
+              {verPlanoCompleto && (
+                <View style={styles.planoLeituras}>
+                  {PLANO_SALMOS.map((n, i) => (
+                    <TouchableOpacity key={i} style={[styles.leituraItem, i === PLANO_SALMOS.length - 1 && { borderBottomWidth: 0 }]}
+                      onPress={() => abrirLeituraDoPlano(i + 1)}>
+                      <View style={[styles.check, styles.checkFeito]}>
+                        <Ionicons name="checkmark" size={12} color="#fff" />
+                      </View>
+                      <Text style={styles.leituraTexto}>{t('biblia.diaCurto', { dia: i + 1 })} · {t('biblia.salmo')} {n}</Text>
+                      <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.3)" />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              )}
+              <TouchableOpacity style={styles.planoVerTodos} onPress={() => setVerPlanoCompleto(v => !v)} hitSlop={6}>
+                <Text style={styles.planoVerTodosTexto}>{verPlanoCompleto ? t('biblia.ocultarPlano') : t('biblia.releiaOsSalmos')}</Text>
+                <Ionicons name={verPlanoCompleto ? 'chevron-up' : 'chevron-down'} size={14} color="rgba(255,255,255,0.7)" />
+              </TouchableOpacity>
               {plano.lido_hoje && (
                 <TouchableOpacity style={styles.planoDesfazer} onPress={desfazerLeitura} disabled={planoOcupado}>
                   <Text style={styles.planoDesfazerTexto}>{t('biblia.desfazer')}</Text>
@@ -833,8 +1020,9 @@ export default function BibleScreen() {
                 <Text style={styles.planoVolta}>{t('biblia.continueDeOndeParou', { count: plano.dias_sem_ler })}</Text>
               )}
               <View style={styles.planoLeituras}>
-                {[dia > 1 ? dia - 1 : null, dia]
-                  .filter((d): d is number => d !== null)
+                {(verPlanoCompleto
+                  ? PLANO_SALMOS.map((_, i) => i + 1)
+                  : [dia > 1 ? dia - 1 : null, dia].filter((d): d is number => d !== null))
                   .map((d, idx, arr) => (
                     <TouchableOpacity
                       key={d}
@@ -847,12 +1035,16 @@ export default function BibleScreen() {
                           : <Ionicons name="ellipse-outline" size={12} color="#534AB7" />}
                       </View>
                       <Text style={[styles.leituraTexto, d === dia && !lidoHoje && { color: '#534AB7', fontWeight: '500' }]}>
-                        {t('biblia.salmo')} {PLANO_SALMOS[d - 1]}{d === dia ? (lidoHoje ? t('biblia.amanhaSufixo') : t('biblia.hojeSufixo')) : ''}
+                        {verPlanoCompleto ? `${t('biblia.diaCurto', { dia: d })} · ` : ''}{t('biblia.salmo')} {PLANO_SALMOS[d - 1]}{d === dia ? (lidoHoje ? t('biblia.amanhaSufixo') : t('biblia.hojeSufixo')) : ''}
                       </Text>
                       <Ionicons name="chevron-forward" size={14} color="rgba(255,255,255,0.3)" />
                     </TouchableOpacity>
                   ))}
               </View>
+              <TouchableOpacity style={styles.planoVerTodos} onPress={() => setVerPlanoCompleto(v => !v)} hitSlop={6}>
+                <Text style={styles.planoVerTodosTexto}>{verPlanoCompleto ? t('biblia.ocultarPlano') : t('biblia.verPlanoCompleto')}</Text>
+                <Ionicons name={verPlanoCompleto ? 'chevron-up' : 'chevron-down'} size={14} color="rgba(255,255,255,0.7)" />
+              </TouchableOpacity>
               {lidoHoje ? (
                 <View style={styles.planoFeitoLinha}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 }}>
@@ -994,6 +1186,8 @@ function buildStyles(C: PaletaBiblia) { return StyleSheet.create({
   planoMarcarTexto: { fontSize: 13, fontWeight: '700', color: '#1A1740' },
   planoReiniciarBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#F5C842', borderRadius: 12, paddingVertical: 12, marginHorizontal: 14, marginBottom: 14 },
   planoReiniciarTexto: { fontSize: 13, fontWeight: '700', color: '#1A1740' },
+  planoVerTodos: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingBottom: 12, marginTop: -4 },
+  planoVerTodosTexto: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
   planoVolta: { fontSize: 12, color: '#F5C842', marginHorizontal: 14, marginTop: 10, lineHeight: 17 },
   planoFeitoLinha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: 'rgba(245,200,66,0.12)', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, marginHorizontal: 14, marginBottom: 14 },
   planoFeitoTexto: { fontSize: 13, fontWeight: '600', color: '#F5C842', flexShrink: 1 },

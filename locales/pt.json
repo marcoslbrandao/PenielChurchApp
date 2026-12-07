@@ -606,7 +606,20 @@
     "reiniciarConfirmMsg": "Seu progresso volta para o Dia 1. Isso não pode ser desfeito.",
     "liEsteSalmo": "Li este Salmo — marcar no plano",
     "salmoMarcado": "Leitura de hoje marcada. Volte amanhã para o próximo Salmo.",
-    "planoErro": "Não foi possível atualizar o plano. Verifique sua internet e tente de novo."
+    "planoErro": "Não foi possível atualizar o plano. Verifique sua internet e tente de novo.",
+    "entreParaMarcar": "Entre na sua conta na aba Membros para marcar versículos e fazer anotações.",
+    "marcacaoErro": "Não foi possível salvar a marcação. Verifique sua internet e tente de novo.",
+    "marcarCor": "Marcar com esta cor",
+    "tirarMarcacao": "Tirar marcação",
+    "adicionarNota": "Nota",
+    "editarNota": "Editar nota",
+    "notaEm": "Nota em {{ref}}",
+    "notaPlaceholder": "Escreva o que Deus falou com você neste versículo…",
+    "apagarNota": "Apagar nota",
+    "verPlanoCompleto": "Ver plano completo",
+    "ocultarPlano": "Ocultar",
+    "releiaOsSalmos": "Reler os Salmos do plano",
+    "diaCurto": "Dia {{dia}}"
   },
   "oferta": {
     "contribuaComAObra": "contribua com a obra",

@@ -606,7 +606,20 @@
     "reiniciarConfirmMsg": "Your progress goes back to Day 1. This can't be undone.",
     "liEsteSalmo": "I read this Psalm — mark it in the plan",
     "salmoMarcado": "Today's reading marked. Come back tomorrow for the next Psalm.",
-    "planoErro": "Couldn't update the plan. Check your internet and try again."
+    "planoErro": "Couldn't update the plan. Check your internet and try again.",
+    "entreParaMarcar": "Sign in on the Members tab to highlight verses and take notes.",
+    "marcacaoErro": "Couldn't save the highlight. Check your internet and try again.",
+    "marcarCor": "Highlight with this colour",
+    "tirarMarcacao": "Remove highlight",
+    "adicionarNota": "Note",
+    "editarNota": "Edit note",
+    "notaEm": "Note on {{ref}}",
+    "notaPlaceholder": "Write what God spoke to you in this verse…",
+    "apagarNota": "Delete note",
+    "verPlanoCompleto": "See full plan",
+    "ocultarPlano": "Hide",
+    "releiaOsSalmos": "Reread the plan's Psalms",
+    "diaCurto": "Day {{dia}}"
   },
   "oferta": {
     "contribuaComAObra": "support the ministry",

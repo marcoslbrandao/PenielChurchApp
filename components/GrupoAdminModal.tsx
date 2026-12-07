@@ -20,19 +20,19 @@ const PAGINA_ENVIO = 'https://marcoslbrandao.github.io/PenielChurchApp/materiais
 
 function paletaGrupoAdmin(isDark: boolean) {
   return isDark ? {
-    bg: '#1C1940',
-    text: '#F1EFFA',
-    textMuted: '#A69FD6',
-    border: '#332D5C',
-    inputBg: '#241F4D',
-    placeholder: '#726A99',
+    bg: '#1F1C19',
+    text: '#F3EEE6',
+    textMuted: '#B5ACA0',
+    border: '#34302B',
+    inputBg: '#2A2622',
+    placeholder: '#7F776C',
   } : {
     bg: '#FFFFFF',
     text: '#1A1A2E',
-    textMuted: '#6B7280',
+    textMuted: '#6E6A63',
     border: '#E5E0D8',
     inputBg: '#F7F4EE',
-    placeholder: '#9CA3AF',
+    placeholder: '#A19B92',
   };
 }
 type PaletaGrupoAdmin = ReturnType<typeof paletaGrupoAdmin>;

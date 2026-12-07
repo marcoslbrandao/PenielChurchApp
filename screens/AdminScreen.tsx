@@ -40,8 +40,8 @@ const COR_ABA: Record<string, string> = {
 const C = {
   bg: '#F7F4EE', surface: '#FFFFFF', surfaceAlt: '#F0EDE8',
   border: '#E5E0D8', primary: '#1A1740', accent: '#F5C842',
-  accentDim: '#7A6010', text: '#1A1A2E', textMuted: '#6B7280',
-  textDim: '#9CA3AF', danger: '#C0392B', success: '#27AE60',
+  accentDim: '#7A6010', text: '#1A1A2E', textMuted: '#6E6A63',
+  textDim: '#A19B92', danger: '#C0392B', success: '#27AE60',
   purple: '#7C4DFF', purpleDim: '#3D2578',
 };
 

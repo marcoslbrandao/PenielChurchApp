@@ -41,14 +41,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // temas sem mudar, então ficam com cor fixa.
 function paletaHome(isDark: boolean) {
   return isDark ? {
-    bg: '#0E0B22',
-    cardBg: '#1C1940',
-    cardBorder: '#332D5C',
-    textPrimary: '#F1EFFA',
-    textMuted: '#A69FD6',
-    accentText: '#A69FD6',
-    eventoDataBg: '#2A2560',
+    header: '#1C1916',
+    bg: '#141210',
+    cardBg: '#1F1C19',
+    cardBorder: '#34302B',
+    textPrimary: '#F3EEE6',
+    textMuted: '#B5ACA0',
+    accentText: '#B5ACA0',
+    eventoDataBg: '#332E29',
   } : {
+    header: '#1A1740',
     bg: '#F9F8FF',
     cardBg: '#FFFFFF',
     cardBorder: 'rgba(83,74,183,0.13)',
@@ -153,9 +155,10 @@ function NotifAvisoCard({ aviso, onRemover, onAbrir }: { aviso: AvisoResult; onR
   const titulo = useCampoTraduzido(aviso.titulo, 'avisos', aviso.id, 'titulo');
   const texto = useCampoTraduzido(aviso.texto, 'avisos', aviso.id, 'texto');
   const locale = LOCALE_POR_IDIOMA[i18n.language] ?? 'pt-BR';
+  const { isDark } = useTheme();
   return (
     <SwipeParaRemover onRemover={onRemover}>
-      <TouchableOpacity style={sm.notifCard} activeOpacity={onAbrir ? 0.8 : 1} onPress={onAbrir} disabled={!onAbrir}>
+      <TouchableOpacity style={[sm.notifCard, isDark && { backgroundColor: SININHO_ESCURO.card }]} activeOpacity={onAbrir ? 0.8 : 1} onPress={onAbrir} disabled={!onAbrir}>
         <View style={sm.notifIcone}>
           <Ionicons name="megaphone-outline" size={16} color="#F5C842" />
         </View>
@@ -185,6 +188,7 @@ function SearchModal({ visible, onClose, navigation }: {
   visible: boolean; onClose: () => void; navigation?: any;
 }) {
   const { t } = useTranslation();
+  const { isDark } = useTheme();
   const [query, setQuery] = useState('');
   const [avisos, setAvisos] = useState<AvisoResult[]>([]);
   const [loadingAvisos, setLoadingAvisos] = useState(false);
@@ -221,7 +225,7 @@ function SearchModal({ visible, onClose, navigation }: {
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={[sm.overlay, { paddingTop: insets.top + 12 }]}>
+      <View style={[sm.overlay, isDark && { backgroundColor: SININHO_ESCURO.fundo }, { paddingTop: insets.top + 12 }]}>
         <View style={sm.sheet}>
           <View style={sm.searchRow}>
             <Ionicons name="search-outline" size={18} color="rgba(255,255,255,0.5)" />
@@ -277,7 +281,7 @@ function SearchModal({ visible, onClose, navigation }: {
 
           {avisoAberto && (
             <View style={sm.avisoOverlay}>
-              <View style={sm.avisoCard}>
+              <View style={[sm.avisoCard, isDark && { backgroundColor: SININHO_ESCURO.aviso }]}>
                 <View style={sm.avisoHeader}>
                   <Text style={sm.avisoTitulo}>{avisoAbertoTitulo}</Text>
                   <TouchableOpacity onPress={() => setAvisoAberto(null)}>
@@ -295,6 +299,9 @@ function SearchModal({ visible, onClose, navigation }: {
     </Modal>
   );
 }
+
+// Modo noturno (07/12/2026): sininho e busca em grafite, nao azul-marinho.
+const SININHO_ESCURO = { fundo: '#141210', card: '#1F1C19', aviso: '#2A2622' };
 
 const sm = StyleSheet.create({
   swipeHint: { fontSize: 11, color: 'rgba(255,255,255,0.35)', textAlign: 'center', marginBottom: 10 },
@@ -1438,7 +1445,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
 
       {/* ── Notificações (sininho) ─────────────────────────────────────────── */}
       <Modal visible={notifModalVisible} animationType="slide" transparent onRequestClose={() => setNotifModalVisible(false)}>
-        <View style={[sm.overlay, { paddingTop: insets.top + 12 }]}>
+        <View style={[sm.overlay, isDark && { backgroundColor: SININHO_ESCURO.fundo }, { paddingTop: insets.top + 12 }]}>
           <View style={sm.sheet}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
               <Text style={{ fontSize: 18, fontWeight: '700', color: '#fff' }}>{t('home.notificacoes')}</Text>
@@ -1502,7 +1509,7 @@ const VERDE_HEADER = '#25D366';
 
 function buildStyles(C: PaletaHome) { return StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
-  header: { backgroundColor: '#1A1740', paddingBottom: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { backgroundColor: C.header, paddingBottom: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerEsquerda: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   logo: { width: 48, height: 48, borderRadius: 24 },
   headerSub: { fontSize: 12, color: 'rgba(255,255,255,0.5)' },

@@ -94,7 +94,7 @@ export default function LembreteCriarPerfil({ onCriar }: { onCriar: () => void }
 
 const s = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: 'rgba(10,8,30,0.72)', alignItems: 'center', justifyContent: 'center', padding: 26 },
-  cartao: { width: '100%', maxWidth: 380, backgroundColor: '#1C1940', borderRadius: 22, borderWidth: 1, borderColor: '#332D5C', paddingHorizontal: 24, paddingTop: 26, paddingBottom: 16, alignItems: 'center' },
+  cartao: { width: '100%', maxWidth: 380, backgroundColor: '#1F1C19', borderRadius: 22, borderWidth: 1, borderColor: '#34302B', paddingHorizontal: 24, paddingTop: 26, paddingBottom: 16, alignItems: 'center' },
   icone: { width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(245,200,66,0.14)', alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
   titulo: { fontSize: 21, fontWeight: '800', color: '#FFFFFF', textAlign: 'center', marginBottom: 8 },
   texto: { fontSize: 14.5, color: 'rgba(255,255,255,0.72)', textAlign: 'center', lineHeight: 21, marginBottom: 16 },

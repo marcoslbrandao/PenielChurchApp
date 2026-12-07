@@ -15,10 +15,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // paleta alternativa.
 function paletaAgenda(isDark: boolean) {
   return isDark ? {
-    bg: '#0E0B22', cardBg: '#1C1940', cardBorder: '#332D5C',
-    textPrimary: '#F1EFFA', textMuted: '#A69FD6', accentText: '#A69FD6',
-    eventoDataBg: '#2A2560',
+    header: '#1C1916',
+    bg: '#141210', cardBg: '#1F1C19', cardBorder: '#34302B',
+    textPrimary: '#F3EEE6', textMuted: '#B5ACA0', accentText: '#B5ACA0',
+    eventoDataBg: '#332E29',
   } : {
+    header: '#1A1740',
     bg: '#F9F8FF', cardBg: '#FFFFFF', cardBorder: 'rgba(83,74,183,0.13)',
     textPrimary: '#1A1740', textMuted: '#8B83D4', accentText: '#534AB7',
     eventoDataBg: '#EEEDFE',
@@ -583,12 +585,12 @@ export default function AgendaScreen() {
 
 function buildStyles(C: PaletaAgenda) { return StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
-  header: { backgroundColor: '#1A1740', paddingBottom: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { backgroundColor: C.header, paddingBottom: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerSub: { fontSize: 12, color: 'rgba(255,255,255,0.5)' },
   headerTitulo: { fontSize: 18, fontWeight: '500', color: '#fff', marginTop: 2 },
   iconeBtn: { padding: 4 },
-  filtrosContainer: { backgroundColor: '#1A1740', paddingBottom: 14 },
-  abasContainer: { backgroundColor: '#1A1740', paddingHorizontal: 18, paddingBottom: 12 },
+  filtrosContainer: { backgroundColor: C.header, paddingBottom: 14 },
+  abasContainer: { backgroundColor: C.header, paddingHorizontal: 18, paddingBottom: 12 },
   abas: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 14, padding: 4 },
   aba: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
   abaAtiva: { backgroundColor: '#F5C842' },

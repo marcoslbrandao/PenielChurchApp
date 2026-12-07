@@ -58,7 +58,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const C = useMemo(() => (isDark
-    ? { bg: '#1C1940', text: '#F1EFFA', muted: '#A69FD6', linha: '#332D5C', campo: '#241F4D' }
+    ? { bg: '#1F1C19', text: '#F3EEE6', muted: '#B5ACA0', linha: '#34302B', campo: '#2A2622' }
     : { bg: '#FFFFFF', text: '#1A1A2E', muted: '#8C8799', linha: '#E5E0D8', campo: '#F0EDE8' }), [isDark]);
 
   const [conteudo, setConteudo] = useState<Compartilhado | null>(null);

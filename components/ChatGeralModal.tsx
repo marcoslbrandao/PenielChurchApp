@@ -119,14 +119,14 @@ function paletaChat(isDark: boolean, whatsapp = false) {
     sheetBg: '#FFFFFF', chipBg: '#F0F2F5', diaBg: '#FFFFFF',
   };
   return isDark ? {
-    bg: '#0E0B22', bubbleOtherBg: '#1C1940', bubbleOtherBorder: '#332D5C',
-    text: '#F1EFFA', textMuted: '#A69FD6', inputBg: '#241F4D', inputBarBg: '#1C1940',
-    inputBarBorder: '#332D5C', emptyIcon: '#4A4478', placeholder: '#726A99',
-    sheetBg: '#1C1940', chipBg: '#241F4D', diaBg: 'rgba(255,255,255,0.08)',
+    bg: '#141210', bubbleOtherBg: '#1F1C19', bubbleOtherBorder: '#34302B',
+    text: '#F3EEE6', textMuted: '#B5ACA0', inputBg: '#2A2622', inputBarBg: '#1F1C19',
+    inputBarBorder: '#34302B', emptyIcon: '#4A4478', placeholder: '#7F776C',
+    sheetBg: '#1F1C19', chipBg: '#2A2622', diaBg: 'rgba(255,255,255,0.08)',
   } : {
     bg: '#F7F4EE', bubbleOtherBg: '#FFFFFF', bubbleOtherBorder: '#E5E0D8',
     text: '#1A1A2E', textMuted: '#8C8799', inputBg: '#F0EDE8', inputBarBg: '#FFFFFF',
-    inputBarBorder: '#E5E0D8', emptyIcon: '#C9C4E8', placeholder: '#9CA3AF',
+    inputBarBorder: '#E5E0D8', emptyIcon: '#C9C4E8', placeholder: '#A19B92',
     sheetBg: '#FFFFFF', chipBg: '#F0EDE8', diaBg: 'rgba(26,26,46,0.07)',
   };
 }

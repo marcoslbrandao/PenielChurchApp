@@ -23,11 +23,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // O azul fica so nos detalhes (cabecalho, versiculo do dia, plano, aba ativa).
 function paletaBiblia(isDark: boolean) {
   return isDark ? {
+    header: '#1C1916',
     bg: '#1C1713', cardBg: '#2A231D', cardBorder: 'rgba(255,248,236,0.1)', chipBg: '#352C24',
     textPrimary: '#FFF8EC', textMuted: '#BFAF98', accent: '#E9C46A', placeholder: '#CDBFA9',
     abaAtiva: '#E9C46A', abaAtivaTexto: '#231D18',
     ouro: '#E9C46A', ouroTexto: '#E9C46A', ouroBotaoTexto: '#231D18', planoMarca: '#E9C46A', linha: 'rgba(255,248,236,0.08)', iconeSuave: 'rgba(255,248,236,0.45)',
   } : {
+    header: '#1A1740',
     bg: '#F6EFDF', cardBg: '#FFFBF2', cardBorder: 'rgba(60,50,30,0.12)', chipBg: '#EDE3CC',
     textPrimary: '#2E2A26', textMuted: '#8C8374', accent: '#534AB7', placeholder: '#7A7062',
     abaAtiva: '#1A1740', abaAtivaTexto: '#FFFFFF',
@@ -1055,7 +1057,7 @@ export default function BibleScreen() {
 
 function buildStyles(C: PaletaBiblia) { return StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
-  header: { backgroundColor: '#1A1740', paddingBottom: 16, paddingHorizontal: 18 },
+  header: { backgroundColor: C.header, paddingBottom: 16, paddingHorizontal: 18 },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   headerSub: { fontSize: 12, color: 'rgba(255,255,255,0.5)' },
   headerTitulo: { fontSize: 18, fontWeight: '500', color: '#fff', marginTop: 2 },

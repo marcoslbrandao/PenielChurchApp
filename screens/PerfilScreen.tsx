@@ -54,23 +54,23 @@ interface MenuSection { title: string; items: MenuItem[]; }
 // mesmos nomes de campo de sempre, só que agora com uma variante escura.
 function paleta(isDark: boolean) {
   return isDark ? {
-    primary: '#100D28', primaryLight: '#3B2E7A',
+    primary: '#1C1916', primaryLight: '#3B2E7A',
     // `primary` é cor de FUNDO (cabeçalho, botão cheio). Usada como cor de
-    // ícone ou número sobre `surface` (#1C1940) no tema escuro ela dá 1,14:1
+    // ícone ou número sobre `surface` (#1F1C19) no tema escuro ela dá 1,14:1
     // de contraste — o ícone some. `icone` é a versão legível para desenhar
     // por cima da superfície: 7,4:1, passa em AA e AAA.
     icone: '#B9A9FF',
     accent: '#F5C842', accentLight: '#FFD873',
-    bg: '#0E0B22', surface: '#1C1940', surfaceAlt: '#241F4D',
-    text: '#F1EFFA', textMuted: '#A6A0C7', textDim: '#726A99',
-    border: '#332D5C', danger: '#FF6B6B', success: '#4ADE80',
+    bg: '#141210', surface: '#1F1C19', surfaceAlt: '#2A2622',
+    text: '#F3EEE6', textMuted: '#B5ACA0', textDim: '#7F776C',
+    border: '#34302B', danger: '#FF6B6B', success: '#4ADE80',
   } : {
     primary: '#1A1740', primaryLight: '#2D2870',
     icone: '#1A1740', // no claro é o próprio primary: 13,9:1 sobre o branco
 
     accent: '#C8960A', accentLight: '#F5C842',
     bg: '#F7F4EE', surface: '#FFFFFF', surfaceAlt: '#F0EDE8',
-    text: '#1A1A2E', textMuted: '#6B7280', textDim: '#9CA3AF',
+    text: '#1A1A2E', textMuted: '#6E6A63', textDim: '#A19B92',
     border: '#E5E0D8', danger: '#C0392B', success: '#27AE60',
   };
 }

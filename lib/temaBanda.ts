@@ -20,9 +20,9 @@
 // importado pela tela, então guardá-la lá dentro criaria import circular.
 export function paletaBanda(isDark: boolean) {
   return isDark ? {
-    bg: '#0E0B22', surface: '#1C1940', surfaceHigh: '#241F4D',
-    border: '#332D5C', chipBorder: '#7A6FC0',       // 3,53 — contorno de botão
-    primary: '#8F79FF', onPrimary: '#0E0B22',              // 5,82
+    bg: '#141210', surface: '#1F1C19', surfaceHigh: '#2A2622',
+    border: '#34302B', chipBorder: '#7A6FC0',       // 3,53 — contorno de botão
+    primary: '#8F79FF', onPrimary: '#141210',              // 5,82
     primaryDim: '#3B2F7A', onPrimaryDim: '#E8E0FF',        // 8,83
     onPrimaryDimMuted: '#B9A9F0',
     accent: '#4ADE80', accentDim: '#12482A',
@@ -33,7 +33,7 @@ export function paletaBanda(isDark: boolean) {
     danger: '#FF6B6B', dangerBg: '#4A1414', dangerOn: '#FFFFFF',
     stop: '#C93B3B', onStop: '#FFFFFF',
     ytBg: '#2A0B0B',
-    text: '#F1EFFA', textMuted: '#BAB4D9', textDim: '#9B93C2',  // 5,33
+    text: '#F3EEE6', textMuted: '#BFB6AA', textDim: '#A39A8E',  // 5,33
     overlay: 'rgba(0,0,0,0.75)',
     statusBar: 'light-content' as const,
   } : {

@@ -19,8 +19,8 @@ import LembreteNotificacoes from '../components/LembreteNotificacoes';
 // sempre no Perfil — é uma ação, não uma pergunta de cadastro.
 function paletaBemVindo(isDark: boolean) {
   return isDark ? {
-    bg: '#0E0B22', surface: '#1C1940', border: '#332D5C',
-    primary: '#8F79FF', accent: '#F5C842', text: '#F1EFFA', textMuted: '#A6A0C7',
+    bg: '#141210', surface: '#1F1C19', border: '#34302B',
+    primary: '#8F79FF', accent: '#F5C842', text: '#F3EEE6', textMuted: '#B5ACA0',
   } : {
     bg: '#1A1740', surface: 'rgba(255,255,255,0.08)', border: 'rgba(255,255,255,0.14)',
     primary: '#7B61FF', accent: '#F5C842', text: '#FFFFFF', textMuted: 'rgba(255,255,255,0.65)',

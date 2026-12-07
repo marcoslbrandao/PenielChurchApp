@@ -50,10 +50,10 @@ export default function EscolherEmoji({ visivel, isDark, cor, onEscolher, onFech
   const [cat, setCat] = useState(CATEGORIAS[0].id);
   const lista = useMemo(() => CATEGORIAS.find(c => c.id === cat)!.emojis, [cat]);
   const colunas = Math.max(6, Math.floor((width - 24) / 46));
-  const bg = isDark ? '#1C1940' : '#FFFFFF';
-  const borda = isDark ? '#332D5C' : '#E5E0D8';
-  const suave = isDark ? '#A69FD6' : '#8C8799';
-  const texto = isDark ? '#F1EFFA' : '#1A1A2E';
+  const bg = isDark ? '#1F1C19' : '#FFFFFF';
+  const borda = isDark ? '#34302B' : '#E5E0D8';
+  const suave = isDark ? '#B5ACA0' : '#8C8799';
+  const texto = isDark ? '#F3EEE6' : '#1A1A2E';
 
   return (
     <Modal visible={visivel} transparent animationType="slide" onRequestClose={onFechar}>

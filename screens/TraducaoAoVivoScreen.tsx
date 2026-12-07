@@ -294,16 +294,16 @@ export default function TraducaoAoVivoScreen({ navigation }: { navigation?: any 
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#0E0B22' },
+  container: { flex: 1, backgroundColor: '#141210' },
   header: {
-    backgroundColor: '#1A1740', paddingBottom: 16, paddingHorizontal: 18,
+    backgroundColor: '#1C1916', paddingBottom: 16, paddingHorizontal: 18,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
   },
   headerTitulo: { fontSize: 18, fontWeight: '700', color: '#fff' },
   closeBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   seletorLinha: {
     flexDirection: 'row', justifyContent: 'center', gap: 10,
-    backgroundColor: '#1A1740', paddingBottom: 16, paddingHorizontal: 18,
+    backgroundColor: '#1C1916', paddingBottom: 16, paddingHorizontal: 18,
   },
   seletorPill: {
     flexDirection: 'row', alignItems: 'center', gap: 6,

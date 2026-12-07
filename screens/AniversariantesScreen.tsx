@@ -48,14 +48,14 @@ const MESES_CHAVE = [
 
 function paleta(isDark: boolean) {
   return isDark ? {
-    primary: '#100D28', accent: '#F5C842',
-    bg: '#0E0B22', surface: '#1C1940', surfaceAlt: '#241F4D',
-    text: '#F1EFFA', textMuted: '#A6A0C7', textDim: '#726A99',
-    border: '#332D5C',
+    primary: '#1C1916', accent: '#F5C842',
+    bg: '#141210', surface: '#1F1C19', surfaceAlt: '#2A2622',
+    text: '#F3EEE6', textMuted: '#B5ACA0', textDim: '#7F776C',
+    border: '#34302B',
   } : {
     primary: '#1A1740', accent: '#C8960A',
     bg: '#F7F4EE', surface: '#FFFFFF', surfaceAlt: '#F0EDE8',
-    text: '#1A1A2E', textMuted: '#6B7280', textDim: '#9CA3AF',
+    text: '#1A1A2E', textMuted: '#6E6A63', textDim: '#A19B92',
     border: '#E5E0D8',
   };
 }

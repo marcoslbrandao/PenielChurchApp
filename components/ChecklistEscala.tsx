@@ -16,7 +16,7 @@ import { nomeCurto } from '../lib/nomeCurto';
 const C = {
   bg: '#F7F4EE', surface: '#FFFFFF', surfaceAlt: '#F0EDE8',
   border: '#E5E0D8', primary: '#1A1740', accent: '#C8960A',
-  text: '#1A1A2E', textMuted: '#6B7280', textDim: '#9CA3AF',
+  text: '#1A1A2E', textMuted: '#6E6A63', textDim: '#A19B92',
   danger: '#DC2626', ok: '#059669',
 };
 

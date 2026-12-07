@@ -34,16 +34,16 @@ const SEXO_OPCOES: { valor: string; label: string }[] = [
 
 function paleta(isDark: boolean) {
   return isDark ? {
-    primary: '#100D28', primaryLight: '#3B2E7A',
+    primary: '#1C1916', primaryLight: '#3B2E7A',
     accent: '#F5C842', accentLight: '#FFD873',
-    bg: '#0E0B22', surface: '#1C1940', surfaceAlt: '#241F4D',
-    text: '#F1EFFA', textMuted: '#A6A0C7', textDim: '#726A99',
-    border: '#332D5C', danger: '#FF6B6B', success: '#4ADE80',
+    bg: '#141210', surface: '#1F1C19', surfaceAlt: '#2A2622',
+    text: '#F3EEE6', textMuted: '#B5ACA0', textDim: '#7F776C',
+    border: '#34302B', danger: '#FF6B6B', success: '#4ADE80',
   } : {
     primary: '#1A1740', primaryLight: '#2D2870',
     accent: '#C8960A', accentLight: '#F5C842',
     bg: '#F7F4EE', surface: '#FFFFFF', surfaceAlt: '#F0EDE8',
-    text: '#1A1A2E', textMuted: '#6B7280', textDim: '#9CA3AF',
+    text: '#1A1A2E', textMuted: '#6E6A63', textDim: '#A19B92',
     border: '#E5E0D8', danger: '#C0392B', success: '#27AE60',
   };
 }

@@ -20,14 +20,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // precisam inverter no modo escuro.
 function paletaOferta(isDark: boolean) {
   return isDark ? {
-    bg: '#0E0B22',
-    cardBg: '#1C1940',
-    cardBorder: '#332D5C',
-    textPrimary: '#F1EFFA',
-    textMuted: '#A69FD6',
-    cardAtivoBg: '#2A2560',
-    abasBg: '#241F4D',
+    header: '#1C1916',
+    bg: '#141210',
+    cardBg: '#1F1C19',
+    cardBorder: '#34302B',
+    textPrimary: '#F3EEE6',
+    textMuted: '#B5ACA0',
+    cardAtivoBg: '#332E29',
+    abasBg: '#2A2622',
   } : {
+    header: '#1A1740',
     bg: '#F9F8FF',
     cardBg: '#FFFFFF',
     cardBorder: 'rgba(83,74,183,0.13)',
@@ -318,7 +320,7 @@ export default function OfertaScreen({ navigation }: { navigation?: any }) {
 
 function buildStyles(C: PaletaOferta) { return StyleSheet.create({
   container: { flex: 1, backgroundColor: C.bg },
-  header: { backgroundColor: '#1A1740', paddingBottom: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { backgroundColor: C.header, paddingBottom: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   closeBtn: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.1)', alignItems: 'center', justifyContent: 'center' },
   headerSub: { fontSize: 12, color: 'rgba(255,255,255,0.5)' },
   headerTitulo: { fontSize: 18, fontWeight: '500', color: '#fff', marginTop: 2 },

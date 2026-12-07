@@ -26,11 +26,11 @@ const CORES: Record<Status, string> = { presente: '#0E9F6E', justificado: '#C278
 
 function paletaFreq(isDark: boolean) {
   return isDark ? {
-    bg: '#1C1940', text: '#F1EFFA', textMuted: '#A69FD6', border: '#332D5C',
-    inputBg: '#241F4D', placeholder: '#726A99', linhaBg: '#241F4D', vazioDot: '#3A3466',
+    bg: '#1F1C19', text: '#F3EEE6', textMuted: '#B5ACA0', border: '#34302B',
+    inputBg: '#2A2622', placeholder: '#7F776C', linhaBg: '#2A2622', vazioDot: '#3E3832',
   } : {
-    bg: '#FFFFFF', text: '#1A1A2E', textMuted: '#6B7280', border: '#E5E0D8',
-    inputBg: '#F7F4EE', placeholder: '#9CA3AF', linhaBg: '#FAF8F4', vazioDot: '#DEDAD2',
+    bg: '#FFFFFF', text: '#1A1A2E', textMuted: '#6E6A63', border: '#E5E0D8',
+    inputBg: '#F7F4EE', placeholder: '#A19B92', linhaBg: '#FAF8F4', vazioDot: '#DEDAD2',
   };
 }
 type PaletaFreq = ReturnType<typeof paletaFreq>;

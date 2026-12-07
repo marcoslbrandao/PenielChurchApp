@@ -15,7 +15,7 @@ export type ThemeColors = {
   primaryLight: string;
   // Cor de ÍCONE e de texto de destaque sobre `surface`. Existe porque
   // `primary` é uma cor de FUNDO (cabeçalho, botão cheio): no tema escuro ela
-  // é #100D28 e, usada como cor de ícone sobre `surface` (#1C1940), dá
+  // é #1C1916 e, usada como cor de ícone sobre `surface` (#1F1C19), dá
   // contraste de 1,14:1 — o ícone some. Quem desenha um ícone ou um número
   // sobre o fundo da tela usa `icone`; quem pinta um bloco usa `primary`.
   icone: string;
@@ -44,30 +44,33 @@ const paletaClara: ThemeColors = {
   accent: '#F5C842',
   accentDim: '#7A6010',
   text: '#1A1A2E',
-  textMuted: '#6B7280',
-  textDim: '#9CA3AF',
+  textMuted: '#6E6A63',
+  textDim: '#A19B92',
   danger: '#C0392B',
   success: '#27AE60',
   statusBarStyle: 'light-content', // headers usam C.primary (escuro) de fundo
 };
 
-// Paleta escura = mesmos acentos de marca (violeta/dourado), fundo e
-// superfícies invertidos pra continuar legível e com a mesma identidade.
+// Paleta escura (07/12/2026): fundo e superficies em GRAFITE QUENTE, nao
+// mais azul-marinho — os irmaos achavam o modo noturno pesado, "muito azul".
+// A marca continua nos destaques: violeta claro (icone), dourado (accent) e
+// os cartoes de destaque (versiculo do dia, ao vivo). Combina com o creme do
+// modo dia e com o marrom da aba Biblia.
 const paletaEscura: ThemeColors = {
   scheme: 'dark',
-  bg: '#0E0B22',
-  surface: '#1C1940',
-  surfaceAlt: '#241F4D',
-  border: '#332D5C',
-  primary: '#100D28',
-  primaryDeep: '#0A0818',
+  bg: '#141210',
+  surface: '#1F1C19',
+  surfaceAlt: '#2A2622',
+  border: '#34302B',
+  primary: '#1C1916',
+  primaryDeep: '#100E0C',
   primaryLight: '#8F79FF',
-  icone: '#B9A9FF', // 7,4:1 sobre surface (#1C1940) — passa em AA e AAA
+  icone: '#B9A9FF', // 7,4:1 sobre surface (#1F1C19) — passa em AA e AAA
   accent: '#F5C842',
   accentDim: '#C9A227',
-  text: '#F1EFFA',
-  textMuted: '#A6A0C7',
-  textDim: '#726A99',
+  text: '#F3EEE6',
+  textMuted: '#B5ACA0',
+  textDim: '#7F776C',
   danger: '#FF6B6B',
   success: '#4ADE80',
   statusBarStyle: 'light-content',

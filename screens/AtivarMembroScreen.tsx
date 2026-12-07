@@ -26,13 +26,13 @@ import ContatoModal from '../components/ContatoModal';
 // o que destoava do Perfil claro logo antes dela.
 function paletaAtivar(isDark: boolean) {
   return isDark ? {
-    bg: '#0E0B22', surface: '#1C1940', surfaceAlt: '#241F4D', border: '#332D5C',
-    primary: '#8F79FF', accent: '#F5C842', text: '#F1EFFA', textMuted: '#A6A0C7',
-    textDim: '#726A99', danger: '#FF6B6B', success: '#4ADE80',
+    bg: '#141210', surface: '#1F1C19', surfaceAlt: '#2A2622', border: '#34302B',
+    primary: '#8F79FF', accent: '#F5C842', text: '#F3EEE6', textMuted: '#B5ACA0',
+    textDim: '#7F776C', danger: '#FF6B6B', success: '#4ADE80',
   } : {
     bg: '#F7F4EE', surface: '#FFFFFF', surfaceAlt: '#F0EDE8', border: '#E5E0D8',
-    primary: '#7B61FF', accent: '#C8960A', text: '#1A1A2E', textMuted: '#6B7280',
-    textDim: '#9CA3AF', danger: '#C0392B', success: '#27AE60',
+    primary: '#7B61FF', accent: '#C8960A', text: '#1A1A2E', textMuted: '#6E6A63',
+    textDim: '#A19B92', danger: '#C0392B', success: '#27AE60',
   };
 }
 type PaletaAtivar = ReturnType<typeof paletaAtivar>;

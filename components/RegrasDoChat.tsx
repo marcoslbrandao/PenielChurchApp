@@ -30,9 +30,9 @@ export default function RegrasDoChat({
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const bg = isDark ? '#1C1940' : '#FFFFFF';
-  const texto = isDark ? '#F1EFFA' : '#1A1A2E';
-  const suave = isDark ? '#A69FD6' : '#6B7280';
+  const bg = isDark ? '#1F1C19' : '#FFFFFF';
+  const texto = isDark ? '#F3EEE6' : '#1A1A2E';
+  const suave = isDark ? '#B5ACA0' : '#6E6A63';
 
   return (
     <Modal visible={visivel} transparent animationType="fade" onRequestClose={onRecusar}>

@@ -20,10 +20,10 @@ export default function BloqueadosModal({ visivel, isDark, onFechar }: {
   const insets = useSafeAreaInsets();
   const [lista, setLista] = useState<Bloqueado[]>([]);
   const [carregando, setCarregando] = useState(true);
-  const bg = isDark ? '#1C1940' : '#FFFFFF';
-  const texto = isDark ? '#F1EFFA' : '#1A1A2E';
-  const suave = isDark ? '#A69FD6' : '#6B7280';
-  const borda = isDark ? '#332D5C' : '#E5E0D8';
+  const bg = isDark ? '#1F1C19' : '#FFFFFF';
+  const texto = isDark ? '#F3EEE6' : '#1A1A2E';
+  const suave = isDark ? '#B5ACA0' : '#6E6A63';
+  const borda = isDark ? '#34302B' : '#E5E0D8';
 
   const carregar = useCallback(async () => {
     setCarregando(true);

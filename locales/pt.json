@@ -144,7 +144,7 @@
     "titulo": "Perfil",
     "minhaIgreja": "Minha Igreja",
     "versiculosSalvos": "Versículos Salvos",
-    "historicoDeEstudos": "Histórico de Estudos",
+    "historicoDeEstudos": "Histórico de leitura",
     "pedidosDeOracao": "Pedidos de Oração",
     "minhasOfertas": "Minhas Ofertas",
     "preferencias": "Preferências",
@@ -168,7 +168,7 @@
     "salvarAlteracoes": "Salvar alterações",
     "nomeObrigatorio": "Nome é obrigatório.",
     "removerVersiculoConfirm": "Remover este versículo dos favoritos?",
-    "nenhumVersiculoSalvo": "Você ainda não salvou nenhum versículo.\nToque em \"Salvar\" no versículo do dia (Início ou Bíblia) para guardá-lo aqui.",
+    "nenhumVersiculoSalvo": "Você ainda não tem versículos guardados.\nNa Bíblia, toque num versículo para marcar com uma cor ou escrever uma nota, ou toque em \"Salvar\" no versículo do dia.",
     "pedidoPrivadoAviso": "Seu pedido é privado — só você e a liderança da igreja podem vê-lo.",
     "tituloPlaceholderOracao": "Título (ex: Saúde da família)",
     "descricaoPlaceholderOracao": "Descreva seu pedido de oração...",
@@ -214,7 +214,7 @@
     "badgeAdmin": "Admin",
     "badgeMembro": "Membro",
     "badgeBatizado": "Batizado",
-    "statEstudos": "Estudos",
+    "statEstudos": "Capítulos lidos",
     "statEventos": "Eventos",
     "statOracoes": "Orações",
     "areaDoMembro": "Área do Membro",
@@ -249,7 +249,10 @@
     "notificacoesBloqueadasTexto": "Para receber os avisos da Peniel, ative as notificações do app nos Ajustes do seu celular.",
     "abrirAjustes": "Abrir Ajustes",
     "nomeVemDaFicha": "O nome vem do seu cadastro de membro. Para mudar, vá em Meu Cadastro.",
-    "notificacoesChatIgreja": "Notificações do Chat da Igreja"
+    "notificacoesChatIgreja": "Notificações do Chat da Igreja",
+    "meusVersiculos": "Meus versículos",
+    "marcacoesENotas": "Marcações e notas",
+    "removerMarcacaoConfirm": "Tirar a marcação e a nota deste versículo?"
   },
   "grupos": {
     "titulo": "Grupos",

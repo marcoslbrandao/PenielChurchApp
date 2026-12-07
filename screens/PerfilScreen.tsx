@@ -24,6 +24,9 @@ import { useTheme, ThemeMode } from '../lib/theme';
 import { pushEstaAtivo, definirPush, removerTokenDesteAparelho, ativarNotificacoesComAjuda } from '../lib/useNotifications';
 import RegrasDoChat from '../components/RegrasDoChat';
 import BloqueadosModal from '../components/BloqueadosModal';
+import { LeitorModal, versaoPadraoDoIdioma } from './BibleScreen';
+import { livrosAT, livrosNT, type Livro } from '../lib/bibliaLivros';
+import { segmentarReferencias } from '../lib/referenciasBiblicas';
 
 // Versão real do app.json (não mais um texto fixo desatualizado), + info de
 // qual atualização OTA (EAS Update) está rodando agora — útil pra confirmar
@@ -218,18 +221,30 @@ function buildLm(C: Paleta) { return StyleSheet.create({
 function SavedVersesModal({ visible, userId, onClose }: {
   visible: boolean; userId: string | undefined; onClose: () => void;
 }) {
-  const { t } = useTranslation();
+  // 07/12/2026: "Meus versiculos" junta os salvos do versiculo do dia e as
+  // marcacoes coloridas/notas da Biblia. Tocar abre o capitulo.
+  const { t, i18n } = useTranslation();
   const { isDark } = useTheme();
   const C = useMemo(() => paleta(isDark), [isDark]);
   const lm = useMemo(() => buildLm(C), [C]);
-  const [items, setItems] = useState<any[]>([]);
+  const [salvos, setSalvos] = useState<any[]>([]);
+  const [marcas, setMarcas] = useState<GrupoMarcacao[]>([]);
   const [loading, setLoading] = useState(false);
+  const [aberto, setAberto] = useState<{ livro: Livro; cap: number; versos: number[] } | null>(null);
+  const lang = (i18n.language.slice(0, 2) as 'pt' | 'en' | 'es' | 'fr');
 
   const fetchItems = () => {
     if (!userId) return;
     setLoading(true);
-    supabase.from('saved_verses').select('*').eq('user_id', userId).order('created_at', { ascending: false })
-      .then(({ data }) => { setItems(data ?? []); setLoading(false); });
+    Promise.all([
+      supabase.from('saved_verses').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
+      supabase.from('biblia_marcacoes').select('livro, capitulo, versiculo, cor, nota, atualizado_em').eq('user_id', userId)
+        .order('atualizado_em', { ascending: false }),
+    ]).then(([sv, mc]) => {
+      setSalvos(sv.data ?? []);
+      setMarcas(agruparMarcacoes(mc.data ?? []));
+      setLoading(false);
+    });
   };
 
   useEffect(() => { if (visible) fetchItems(); }, [visible, userId]);
@@ -244,41 +259,115 @@ function SavedVersesModal({ visible, userId, onClose }: {
     ]);
   };
 
+  const apagarMarcacao = (g: GrupoMarcacao) => {
+    Alert.alert(t('common.remover'), t('perfil.removerMarcacaoConfirm'), [
+      { text: t('common.cancelar'), style: 'cancel' },
+      { text: t('common.remover'), style: 'destructive', onPress: async () => {
+        await supabase.from('biblia_marcacoes').delete().eq('user_id', userId!)
+          .eq('livro', g.livro).eq('capitulo', g.capitulo).in('versiculo', g.versos);
+        fetchItems();
+      }},
+    ]);
+  };
+
+  // "Joao 3:16" do versiculo salvo -> livro e capitulo para abrir.
+  const abrirSalvo = (referencia: string) => {
+    const ref = segmentarReferencias(referencia).find(p => p.ref)?.ref;
+    const livro = ref ? [...livrosAT, ...livrosNT][ref.livro] : undefined;
+    if (ref && livro) setAberto({ livro, cap: ref.capitulo, versos: ref.versos });
+  };
+  const abrirMarca = (g: GrupoMarcacao) => {
+    const livro = [...livrosAT, ...livrosNT].find(l => l.slug === g.livro);
+    if (livro) setAberto({ livro, cap: g.capitulo, versos: g.versos });
+  };
+  const rotuloMarca = (g: GrupoMarcacao) => {
+    const livro = [...livrosAT, ...livrosNT].find(l => l.slug === g.livro);
+    const nome = livro ? livro[lang] ?? livro.pt : g.livro;
+    const v1 = g.versos[0]; const v2 = g.versos[g.versos.length - 1];
+    return `${nome} ${g.capitulo}:${v1}${v2 !== v1 ? `–${v2}` : ''}`;
+  };
+
+  const vazio = !loading && salvos.length === 0 && marcas.length === 0;
   return (
     <Modal visible={visible} animationType="slide" transparent>
       <View style={lm.overlay}>
         <View style={lm.sheet}>
           <View style={lm.header}>
-            <Text style={lm.title}>{t('perfil.versiculosSalvos')}</Text>
+            <Text style={lm.title}>{t('perfil.meusVersiculos')}</Text>
             <TouchableOpacity onPress={onClose}><Ionicons name="close" size={22} color={C.textMuted} /></TouchableOpacity>
           </View>
           <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false}>
             {loading ? (
               <ActivityIndicator color={C.primary} style={{ marginVertical: 30 }} />
-            ) : items.length === 0 ? (
+            ) : vazio ? (
               <View style={lm.empty}>
                 <Ionicons name="bookmark-outline" size={40} color={C.textDim} />
                 <Text style={lm.emptyText}>{t('perfil.nenhumVersiculoSalvo')}</Text>
               </View>
             ) : (
-              items.map(v => (
-                <View key={v.id} style={lm.item}>
-                  <View style={lm.itemTopRow}>
-                    <Text style={lm.itemText}>"{v.texto}"</Text>
-                    <TouchableOpacity style={lm.deleteBtn} onPress={() => handleDelete(v.id)}>
-                      <Ionicons name="trash-outline" size={16} color={C.danger} />
-                    </TouchableOpacity>
-                  </View>
-                  <Text style={lm.itemRef}>{v.referencia} · {v.versao}</Text>
-                </View>
-              ))
+              <>
+                {marcas.length > 0 && <Text style={{ fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 }}>{t('perfil.marcacoesENotas')}</Text>}
+                {marcas.map(g => (
+                  <TouchableOpacity key={`${g.livro}-${g.capitulo}-${g.versos[0]}`} style={lm.item} onPress={() => abrirMarca(g)}>
+                    <View style={lm.itemTopRow}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
+                        {!!g.cor && <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: COR_MARCA[g.cor] ?? '#F5C842' }} />}
+                        <Text style={[lm.itemText, { fontStyle: 'normal', fontWeight: '700' }]}>{rotuloMarca(g)}</Text>
+                      </View>
+                      <TouchableOpacity style={lm.deleteBtn} onPress={() => apagarMarcacao(g)}>
+                        <Ionicons name="trash-outline" size={16} color={C.danger} />
+                      </TouchableOpacity>
+                    </View>
+                    {!!g.nota && <Text style={[lm.itemRef, { fontStyle: 'italic' }]} numberOfLines={3}>📝 {g.nota}</Text>}
+                  </TouchableOpacity>
+                ))}
+                {salvos.length > 0 && <Text style={{ fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: marcas.length ? 14 : 0, marginBottom: 8 }}>{t('perfil.versiculosSalvos')}</Text>}
+                {salvos.map(v => (
+                  <TouchableOpacity key={v.id} style={lm.item} onPress={() => abrirSalvo(v.referencia)}>
+                    <View style={lm.itemTopRow}>
+                      <Text style={lm.itemText}>"{v.texto}"</Text>
+                      <TouchableOpacity style={lm.deleteBtn} onPress={() => handleDelete(v.id)}>
+                        <Ionicons name="trash-outline" size={16} color={C.danger} />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={lm.itemRef}>{v.referencia} · {v.versao}</Text>
+                  </TouchableOpacity>
+                ))}
+              </>
             )}
             <View style={{ height: 10 }} />
           </ScrollView>
         </View>
       </View>
+      <LeitorModal
+        livro={aberto?.livro ?? null}
+        versao={versaoPadraoDoIdioma(i18n.language)}
+        capInicial={aberto?.cap}
+        destaque={aberto?.versos.length ? aberto.versos : undefined}
+        onClose={() => { setAberto(null); fetchItems(); }}
+      />
     </Modal>
   );
+}
+
+// Marcacoes de versiculos seguidos, com a mesma cor e sem nota, viram um item so.
+type GrupoMarcacao = { livro: string; capitulo: number; versos: number[]; cor: string | null; nota: string | null };
+const COR_MARCA: Record<string, string> = { amarelo: '#F5C842', verde: '#4CC38A', azul: '#5AA9F0', rosa: '#F06BA8' };
+function agruparMarcacoes(linhas: any[]): GrupoMarcacao[] {
+  const ordenadas = [...linhas].sort((a, b) =>
+    a.livro === b.livro ? (a.capitulo === b.capitulo ? a.versiculo - b.versiculo : a.capitulo - b.capitulo) : 0);
+  const grupos: (GrupoMarcacao & { recente: string })[] = [];
+  ordenadas.forEach(m => {
+    const g = grupos[grupos.length - 1];
+    const ultimo = g?.versos[g.versos.length - 1];
+    if (g && !m.nota && !g.nota && g.livro === m.livro && g.capitulo === m.capitulo && g.cor === m.cor && ultimo === m.versiculo - 1) {
+      g.versos.push(m.versiculo);
+      if (m.atualizado_em > g.recente) g.recente = m.atualizado_em;
+    } else {
+      grupos.push({ livro: m.livro, capitulo: m.capitulo, versos: [m.versiculo], cor: m.cor, nota: m.nota, recente: m.atualizado_em });
+    }
+  });
+  return grupos.sort((a, b) => (a.recente < b.recente ? 1 : -1));
 }
 
 // ─── Histórico de Estudos ─────────────────────────────────────────────────────
@@ -295,11 +384,16 @@ function ReadingHistoryModal({ visible, userId, onClose }: {
   useEffect(() => {
     if (!visible || !userId) return;
     setLoading(true);
-    supabase.from('reading_history').select('*').eq('user_id', userId).order('lido_em', { ascending: false }).limit(100)
-      .then(({ data }) => { setItems(data ?? []); setLoading(false); });
+    // 07/12/2026: cada capitulo uma vez por dia, ate 500 (antes: 100 linhas cruas, com repeticao).
+    supabase.rpc('meu_historico_leitura', { p_limite: 500 })
+      .then(({ data }) => { setItems(Array.isArray(data) ? data : []); setLoading(false); });
   }, [visible, userId]);
 
-  const formatarData = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+  // `dia` vem como AAAA-MM-DD (data de Londres): monta a data sem fuso para nao voltar um dia.
+  const formatarData = (dia: string) => {
+    const [a, m, d] = dia.split('-').map(Number);
+    return new Date(a, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+  };
 
   return (
     <Modal visible={visible} animationType="slide" transparent>
@@ -318,10 +412,17 @@ function ReadingHistoryModal({ visible, userId, onClose }: {
                 <Text style={lm.emptyText}>{t('perfil.nenhumaLeituraAinda')}</Text>
               </View>
             ) : (
-              items.map(r => (
-                <View key={r.id} style={lm.item}>
-                  <Text style={[lm.itemText, { fontStyle: 'normal', fontWeight: '700' }]}>{r.livro} {r.capitulo}</Text>
-                  <Text style={lm.itemMeta}>{r.versao} · {formatarData(r.lido_em)}</Text>
+              items.map((r, i) => (
+                <View key={`${r.dia}-${r.livro}-${r.capitulo}`}>
+                  {(i === 0 || items[i - 1].dia !== r.dia) && (
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: C.textMuted, textTransform: 'uppercase', letterSpacing: 0.8, marginTop: i ? 12 : 0, marginBottom: 6 }}>
+                      {formatarData(r.dia)}
+                    </Text>
+                  )}
+                  <View style={lm.item}>
+                    <Text style={[lm.itemText, { fontStyle: 'normal', fontWeight: '700' }]}>{r.livro} {r.capitulo}</Text>
+                    <Text style={lm.itemMeta}>{r.versao}</Text>
+                  </View>
                 </View>
               ))
             )}
@@ -777,13 +878,15 @@ export default function ProfileScreen() {
     (async () => {
       const conta = (tabela: string) =>
         supabase.from(tabela).select('id', { count: 'exact', head: true }).eq('user_id', user.id);
-      const [estudos, versiculos, oracoes] = await Promise.all([
-        conta('reading_history'), conta('saved_verses'), conta('prayer_requests'),
+      // 07/12/2026: capitulos lidos sem repeticao; versiculos = salvos + marcados/notas.
+      const [numeros, oracoes] = await Promise.all([
+        supabase.rpc('meus_numeros_biblia'), conta('prayer_requests'),
       ]);
       if (cancelado) return;
+      const n = (numeros.data ?? {}) as { capitulos?: number; versiculos?: number };
       setStats({
-        estudos: estudos.count ?? 0,
-        versiculos: versiculos.count ?? 0,
+        estudos: n.capitulos ?? 0,
+        versiculos: n.versiculos ?? 0,
         oracoes: oracoes.count ?? 0,
       });
     })();
@@ -909,7 +1012,7 @@ export default function ProfileScreen() {
       title: t('perfil.minhaIgreja'),
       items: [
         { icon: 'id-card-outline', label: t('perfil.meuCadastro'), onPress: () => isLoggedIn ? navigation.navigate('MeuCadastro' as never) : pedirLogin(t('perfil.faceLoginEditarPerfil')) },
-        { icon: 'bookmark-outline', label: t('perfil.versiculosSalvos'), onPress: () => isLoggedIn ? setSavedVersesVisible(true) : pedirLogin(t('perfil.faceLoginVersiculos')) },
+        { icon: 'bookmark-outline', label: t('perfil.meusVersiculos'), onPress: () => isLoggedIn ? setSavedVersesVisible(true) : pedirLogin(t('perfil.faceLoginVersiculos')) },
         { icon: 'book-outline', label: t('perfil.historicoDeEstudos'), onPress: () => isLoggedIn ? setReadingHistoryVisible(true) : pedirLogin(t('perfil.faceLoginHistorico')) },
         { icon: 'heart-outline', label: t('perfil.pedidosDeOracao'), onPress: () => isLoggedIn ? setPrayerVisible(true) : pedirLogin(t('perfil.faceLoginOracao')) },
         // Peniel Kids: desde 17/10/2026 aberto para TODO membro (pedido do

@@ -144,7 +144,7 @@
     "titulo": "Perfil",
     "minhaIgreja": "Mi Iglesia",
     "versiculosSalvos": "Versículos Guardados",
-    "historicoDeEstudos": "Historial de Estudios",
+    "historicoDeEstudos": "Historial de lectura",
     "pedidosDeOracao": "Peticiones de Oración",
     "minhasOfertas": "Mis Ofrendas",
     "preferencias": "Preferencias",
@@ -168,7 +168,7 @@
     "salvarAlteracoes": "Guardar cambios",
     "nomeObrigatorio": "El nombre es obligatorio.",
     "removerVersiculoConfirm": "¿Eliminar este versículo de favoritos?",
-    "nenhumVersiculoSalvo": "Aún no has guardado ningún versículo.\nToca \"Guardar\" en el versículo del día (Inicio o Biblia) para conservarlo aquí.",
+    "nenhumVersiculoSalvo": "Aún no tienes versículos guardados.\nEn la Biblia, toca un versículo para resaltarlo o escribir una nota, o toca \"Guardar\" en el versículo del día.",
     "pedidoPrivadoAviso": "Tu petición es privada — solo tú y el liderazgo de la iglesia pueden verla.",
     "tituloPlaceholderOracao": "Título (ej: Salud de la familia)",
     "descricaoPlaceholderOracao": "Describe tu petición de oración...",
@@ -213,7 +213,7 @@
     "badgeAdmin": "Admin",
     "badgeMembro": "Miembro",
     "badgeBatizado": "Bautizado",
-    "statEstudos": "Estudios",
+    "statEstudos": "Capítulos leídos",
     "statEventos": "Eventos",
     "statOracoes": "Oraciones",
     "areaDoMembro": "Área de Miembros",
@@ -249,7 +249,10 @@
     "notificacoesBloqueadasTexto": "Para recibir los avisos de Peniel, activa las notificaciones de la app en los Ajustes de tu móvil.",
     "abrirAjustes": "Abrir Ajustes",
     "nomeVemDaFicha": "El nombre viene de tu registro de miembro. Para cambiarlo, ve a Mi Registro.",
-    "notificacoesChatIgreja": "Notificaciones del Chat de la Iglesia"
+    "notificacoesChatIgreja": "Notificaciones del Chat de la Iglesia",
+    "meusVersiculos": "Mis versículos",
+    "marcacoesENotas": "Resaltados y notas",
+    "removerMarcacaoConfirm": "¿Quitar el resaltado y la nota de este versículo?"
   },
   "grupos": {
     "titulo": "Grupos",

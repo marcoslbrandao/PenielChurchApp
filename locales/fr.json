@@ -144,7 +144,7 @@
     "titulo": "Profil",
     "minhaIgreja": "Mon Église",
     "versiculosSalvos": "Versets Enregistrés",
-    "historicoDeEstudos": "Historique d'Études",
+    "historicoDeEstudos": "Historique de lecture",
     "pedidosDeOracao": "Demandes de Prière",
     "minhasOfertas": "Mes Dons",
     "preferencias": "Préférences",
@@ -168,7 +168,7 @@
     "salvarAlteracoes": "Enregistrer les modifications",
     "nomeObrigatorio": "Le nom est obligatoire.",
     "removerVersiculoConfirm": "Supprimer ce verset des favoris ?",
-    "nenhumVersiculoSalvo": "Vous n'avez encore enregistré aucun verset.\nAppuyez sur « Enregistrer » sur le verset du jour (Accueil ou Bible) pour le conserver ici.",
+    "nenhumVersiculoSalvo": "Vous n'avez pas encore de versets.\nDans la Bible, touchez un verset pour le surligner ou écrire une note, ou touchez « Enregistrer » sur le verset du jour.",
     "pedidoPrivadoAviso": "Votre demande est privée — seuls vous et les responsables de l'église peuvent la voir.",
     "tituloPlaceholderOracao": "Titre (ex : Santé de la famille)",
     "descricaoPlaceholderOracao": "Décrivez votre sujet de prière...",
@@ -213,7 +213,7 @@
     "badgeAdmin": "Admin",
     "badgeMembro": "Membre",
     "badgeBatizado": "Baptisé",
-    "statEstudos": "Études",
+    "statEstudos": "Chapitres lus",
     "statEventos": "Événements",
     "statOracoes": "Prières",
     "areaDoMembro": "Espace Membres",
@@ -249,7 +249,10 @@
     "notificacoesBloqueadasTexto": "Pour recevoir les annonces de Peniel, activez les notifications de l'app dans les Réglages de votre téléphone.",
     "abrirAjustes": "Ouvrir les Réglages",
     "nomeVemDaFicha": "Votre nom vient de votre fiche de membre. Pour le modifier, allez dans Mon inscription.",
-    "notificacoesChatIgreja": "Notifications du Chat de l'Église"
+    "notificacoesChatIgreja": "Notifications du Chat de l'Église",
+    "meusVersiculos": "Mes versets",
+    "marcacoesENotas": "Surlignages et notes",
+    "removerMarcacaoConfirm": "Retirer le surlignage et la note de ce verset ?"
   },
   "grupos": {
     "titulo": "Groupes",

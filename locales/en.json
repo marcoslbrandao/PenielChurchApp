@@ -144,7 +144,7 @@
     "titulo": "Profile",
     "minhaIgreja": "My Church",
     "versiculosSalvos": "Saved Verses",
-    "historicoDeEstudos": "Study History",
+    "historicoDeEstudos": "Reading history",
     "pedidosDeOracao": "Prayer Requests",
     "minhasOfertas": "My Giving",
     "preferencias": "Preferences",
@@ -168,7 +168,7 @@
     "salvarAlteracoes": "Save changes",
     "nomeObrigatorio": "Name is required.",
     "removerVersiculoConfirm": "Remove this verse from favorites?",
-    "nenhumVersiculoSalvo": "You haven't saved any verses yet.\nTap \"Save\" on the verse of the day (Home or Bible) to keep it here.",
+    "nenhumVersiculoSalvo": "You have no saved verses yet.\nIn the Bible, tap a verse to highlight it or write a note, or tap \"Save\" on the verse of the day.",
     "pedidoPrivadoAviso": "Your request is private — only you and the church leadership can see it.",
     "tituloPlaceholderOracao": "Title (e.g. Family health)",
     "descricaoPlaceholderOracao": "Describe your prayer request...",
@@ -213,7 +213,7 @@
     "badgeAdmin": "Admin",
     "badgeMembro": "Member",
     "badgeBatizado": "Baptized",
-    "statEstudos": "Studies",
+    "statEstudos": "Chapters read",
     "statEventos": "Events",
     "statOracoes": "Prayers",
     "areaDoMembro": "Members Area",
@@ -249,7 +249,10 @@
     "notificacoesBloqueadasTexto": "To get updates from Peniel, turn on notifications for the app in your phone's Settings.",
     "abrirAjustes": "Open Settings",
     "nomeVemDaFicha": "Your name comes from your member registration. To change it, go to My Registration.",
-    "notificacoesChatIgreja": "Church Chat notifications"
+    "notificacoesChatIgreja": "Church Chat notifications",
+    "meusVersiculos": "My verses",
+    "marcacoesENotas": "Highlights and notes",
+    "removerMarcacaoConfirm": "Remove the highlight and note from this verse?"
   },
   "grupos": {
     "titulo": "Groups",

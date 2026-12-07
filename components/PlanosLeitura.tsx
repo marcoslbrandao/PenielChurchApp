@@ -265,13 +265,13 @@ export function PlanoCard({ p, C, logado, ehAdmin, onAbrir, onPedirLogin }: {
       )}
 
       <View style={st.rodape}>
-        <TouchableOpacity style={st.link} onPress={() => setVerTodos(v => !v)} hitSlop={6}>
-          <Text style={st.linkTexto}>{verTodos ? t('biblia.ocultarPlano') : t('biblia.verPlanoCompleto')}</Text>
-          <Ionicons name={verTodos ? 'chevron-up' : 'chevron-down'} size={14} color={C.textMuted} />
+        <TouchableOpacity style={st.acao} onPress={() => setVerTodos(v => !v)}>
+          <Ionicons name={verTodos ? 'chevron-up' : 'list'} size={16} color={C.planoMarca} />
+          <Text style={st.acaoTexto} numberOfLines={1}>{verTodos ? t('biblia.ocultarPlano') : t('biblia.verPlanoCompleto')}</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={st.link} onPress={() => setEscolher(true)} hitSlop={6}>
-          <Ionicons name="swap-horizontal" size={14} color={C.textMuted} />
-          <Text style={st.linkTexto}>{t('planos.trocar')}</Text>
+        <TouchableOpacity style={st.acao} onPress={() => setEscolher(true)}>
+          <Ionicons name="swap-horizontal" size={16} color={C.planoMarca} />
+          <Text style={st.acaoTexto} numberOfLines={1}>{t('planos.trocar')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -385,9 +385,11 @@ function estilos(C: PaletaPlano) { return StyleSheet.create({
   trechoChip: { backgroundColor: C.chipBg, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 },
   trechoTexto: { fontSize: 12, fontWeight: '600', color: C.textPrimary },
   textoDia: { fontSize: 13, color: C.textMuted, lineHeight: 19, marginHorizontal: 14, marginTop: 10, fontStyle: 'italic' },
-  rodape: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 12 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  linkTexto: { fontSize: 12, fontWeight: '600', color: C.textMuted },
+  rodape: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
+  // Botoes "Ver plano completo" e "Trocar plano": contorno na cor de destaque
+  // para chamarem atencao sem competir com o botao dourado de marcar.
+  acao: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12, borderWidth: 1.5, borderColor: C.planoMarca, backgroundColor: C.chipBg },
+  acaoTexto: { fontSize: 13, fontWeight: '700', color: C.planoMarca, flexShrink: 1 },
   botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.ouro, borderRadius: 12, paddingVertical: 12, marginHorizontal: 14, marginBottom: 14 },
   botaoTexto: { fontSize: 13, fontWeight: '700', color: C.ouroBotaoTexto },
   feito: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: C.chipBg, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14, marginHorizontal: 14, marginBottom: 14 },

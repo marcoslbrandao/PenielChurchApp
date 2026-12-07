@@ -17,13 +17,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // LeitorModal (tela de leitura) tem paleta propria: Creme ou Noite (marrom),
 // escolhida no botao Aa (PALETAS_LEITOR). Esta e a da tela de livros/versao.
+// 07/12/2026: tons de papel, como o leitor. Claro = creme; escuro = marrom.
+// O azul fica so nos detalhes (cabecalho, versiculo do dia, plano, aba ativa).
 function paletaBiblia(isDark: boolean) {
   return isDark ? {
-    bg: '#0E0B22', cardBg: '#1C1940', cardBorder: '#332D5C', chipBg: '#241F4D',
-    textPrimary: '#F1EFFA', textMuted: '#A69FD6', accent: '#B9AEFF', placeholder: '#C9C3EE',
+    bg: '#1C1713', cardBg: '#2A231D', cardBorder: 'rgba(255,248,236,0.1)', chipBg: '#352C24',
+    textPrimary: '#FFF8EC', textMuted: '#BFAF98', accent: '#E9C46A', placeholder: '#CDBFA9',
+    abaAtiva: '#E9C46A', abaAtivaTexto: '#231D18',
   } : {
-    bg: '#F9F8FF', cardBg: '#FFFFFF', cardBorder: 'rgba(83,74,183,0.13)', chipBg: '#EEEDFE',
-    textPrimary: '#1A1740', textMuted: '#8B83D4', accent: '#534AB7', placeholder: '#5F5893',
+    bg: '#F6EFDF', cardBg: '#FFFBF2', cardBorder: 'rgba(60,50,30,0.12)', chipBg: '#EDE3CC',
+    textPrimary: '#2E2A26', textMuted: '#8C8374', accent: '#534AB7', placeholder: '#7A7062',
+    abaAtiva: '#1A1740', abaAtivaTexto: '#FFFFFF',
   };
 }
 type PaletaBiblia = ReturnType<typeof paletaBiblia>;
@@ -110,6 +114,8 @@ const CHAVE_TEMA_LEITOR = '@biblia_tema_leitor';
 const PALETAS_LEITOR = {
   creme: {
     fundo: '#F6EFDF', barra: '#EFE5CF', textoForte: '#2E2A26', texto: '#33302B', notaTexto: '#5E574C',
+    // Caixa da nota embaixo do versiculo: branca, letra escura.
+    notaCaixaFundo: '#FFFFFF', notaCaixaTexto: '#2E2A26', notaCaixaIcone: '#8A6A1F', notaCaixaBorda: 'rgba(60,50,30,0.14)',
     textoSuave: '#6B6255', textoFraco: '#8C8374', icone: '#6B6255', iconeOff: 'rgba(60,50,30,0.2)',
     borda: 'rgba(60,50,30,0.12)', chip: 'rgba(60,50,30,0.07)', bolinhaBorda: 'rgba(60,50,30,0.2)',
     destaque: '#8A6A1F', destaqueFundo: 'rgba(138,106,31,0.1)', destaqueBorda: 'rgba(138,106,31,0.45)',
@@ -118,6 +124,8 @@ const PALETAS_LEITOR = {
   },
   noite: {
     fundo: '#231D18', barra: '#2F2721', textoForte: '#FFF8EC', texto: 'rgba(255,248,236,0.9)', notaTexto: 'rgba(255,248,236,0.75)',
+    // Caixa da nota: creme com letra marrom (nao tao escura).
+    notaCaixaFundo: '#F3E8D0', notaCaixaTexto: '#5A4330', notaCaixaIcone: '#8A6A1F', notaCaixaBorda: 'rgba(233,196,106,0.35)',
     textoSuave: 'rgba(255,248,236,0.6)', textoFraco: 'rgba(255,248,236,0.45)', icone: 'rgba(255,248,236,0.7)', iconeOff: 'rgba(255,248,236,0.2)',
     borda: 'rgba(255,248,236,0.1)', chip: 'rgba(255,248,236,0.08)', bolinhaBorda: 'rgba(255,248,236,0.25)',
     destaque: '#E9C46A', destaqueFundo: 'rgba(233,196,106,0.12)', destaqueBorda: 'rgba(233,196,106,0.5)',
@@ -634,7 +642,7 @@ export function LeitorModal({ livro, versao, capInicial, destaque, onClose, plan
                   <Text style={lr.versoText}>{v.text.trim()}</Text>
                   {!!marca?.nota && (
                     <TouchableOpacity style={lr.notaVerso} onPress={() => abrirNota(v.verse)}>
-                      <Ionicons name="document-text-outline" size={13} color={P.destaque} style={{ marginTop: 2 }} />
+                      <Ionicons name="document-text-outline" size={13} color={P.notaCaixaIcone} style={{ marginTop: 2 }} />
                       <Text style={lr.notaVersoTexto} numberOfLines={3}>{marca.nota}</Text>
                     </TouchableOpacity>
                   )}
@@ -749,8 +757,8 @@ function buildLr(P: PaletaLeitor) { return StyleSheet.create({
   versoNum: { fontSize: 11, color: P.destaque, fontWeight: '700', width: 22, paddingTop: 2 },
   versoNumSelecionado: { color: P.botaoTexto, backgroundColor: P.botao, borderRadius: 8, overflow: 'hidden', textAlign: 'center' },
   versoText: { fontSize: 17, color: P.texto, lineHeight: 28, marginBottom: 8 },
-  notaVerso: { flexDirection: 'row', gap: 6, backgroundColor: P.destaqueFundo, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, marginBottom: 8 },
-  notaVersoTexto: { flex: 1, fontSize: 13, color: P.notaTexto, fontStyle: 'italic', lineHeight: 18 },
+  notaVerso: { flexDirection: 'row', gap: 8, backgroundColor: P.notaCaixaFundo, borderWidth: 0.5, borderColor: P.notaCaixaBorda, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 9, marginBottom: 10 },
+  notaVersoTexto: { flex: 1, fontSize: 14, color: P.notaCaixaTexto, lineHeight: 20 },
   marcarBar: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: P.barra, borderBottomWidth: 0.5, borderBottomColor: P.borda },
   corBolinha: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: P.bolinhaBorda },
   corTirar: { width: 26, height: 26, borderRadius: 13, borderWidth: 1.5, borderColor: P.textoFraco, alignItems: 'center', justifyContent: 'center' },
@@ -1222,7 +1230,7 @@ function buildStyles(C: PaletaBiblia) { return StyleSheet.create({
   bandeira: { fontSize: 26 },
   versaoItemInfo: { flex: 1 },
   versaoItemSigla: { fontSize: 14, fontWeight: '500', color: C.textPrimary },
-  versaoItemSiglaAtiva: { color: '#534AB7' },
+  versaoItemSiglaAtiva: { color: C.accent },
   versaoItemNome: { fontSize: 12, color: C.textMuted, marginTop: 2 },
   versiculo: { backgroundColor: '#1A1740', margin: 14, borderRadius: 16, padding: 18 },
   versiculoLabel: { fontSize: 10, fontWeight: '500', color: '#F5C842', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 },
@@ -1259,9 +1267,9 @@ function buildStyles(C: PaletaBiblia) { return StyleSheet.create({
   abasContainer: { paddingHorizontal: 14 },
   abas: { flexDirection: 'row', backgroundColor: C.chipBg, borderRadius: 10, overflow: 'hidden', marginBottom: 12 },
   aba: { flex: 1, paddingVertical: 9, alignItems: 'center', borderRadius: 10 },
-  abaAtiva: { backgroundColor: '#534AB7' },
+  abaAtiva: { backgroundColor: C.abaAtiva },
   abaTexto: { fontSize: 11, fontWeight: '500', color: C.textMuted },
-  abaTextoAtivo: { color: '#fff' },
+  abaTextoAtivo: { color: C.abaAtivaTexto },
   buscaResultado: { fontSize: 12, color: C.textMuted, marginBottom: 10 },
   livrosGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   livroBtn: { backgroundColor: C.cardBg, borderRadius: 10, padding: 10, borderWidth: 0.5, borderColor: C.cardBorder, width: '31%', alignItems: 'center' },

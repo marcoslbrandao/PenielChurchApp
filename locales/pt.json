@@ -2067,7 +2067,12 @@
     "erroSuspenso": "Você está suspenso dos chats.",
     "erroSemAcesso": "Não foi possível abrir esta conversa.",
     "erroMotivo": "Escreva o motivo (pelo menos 5 letras).",
-    "erroSoMenor": "Só adolescentes geram este código."
+    "erroSoMenor": "Só adolescentes geram este código.",
+    "apagar": "Apagar",
+    "apagarTitulo": "Apagar conversa",
+    "apagarTexto": "A conversa com {{nome}} some só para você. {{nome}} continua vendo as mensagens.",
+    "apagarTextoGrupo": "O grupo \"{{nome}}\" some só para você; você continua no grupo. Se chegar mensagem nova, ele volta para a lista.",
+    "apagarErro": "Não foi possível apagar agora. Tente de novo."
   },
   "supervisores": {
     "titulo": "Supervisores de proteção",

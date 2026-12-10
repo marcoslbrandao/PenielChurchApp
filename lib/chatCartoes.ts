@@ -20,7 +20,7 @@ export type TipoCartao = 'oracao' | 'evento' | 'versiculo' | 'contato';
 export type RespostaCartao = 'orando' | 'vou' | 'talvez' | 'nao';
 
 export type DadosOracao = { pedido: string };
-export type DadosEvento = { titulo: string; data?: string; hora?: string; local?: string; agenda_id?: string };
+export type DadosEvento = { titulo: string; data?: string; hora?: string; local?: string; agenda_id?: string; imagem?: string; grupo_evento_id?: string };
 export type DadosVersiculo = { ref: string; texto: string; versao?: string; livro?: string; capitulo?: number; versiculo?: number };
 export type DadosContato = { user_id: string; nome: string };
 

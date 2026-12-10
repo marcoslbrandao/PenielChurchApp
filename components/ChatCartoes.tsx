@@ -132,6 +132,10 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
     const total = n('vou') + n('talvez') + n('nao');
     return (
       <Pressable onLongPress={onLongPress} delayLongPress={300} style={{ width: 260, gap: 7, paddingVertical: 2 }}>
+        {/* Capa do evento (eventos dos grupos, 10/12/2026). */}
+        {!!d.imagem && (
+          <Image source={{ uri: d.imagem }} style={{ width: '100%', aspectRatio: 2, borderRadius: 10 }} resizeMode="cover" />
+        )}
         {rotulo(t('cartoes.evento').toUpperCase(), 'calendar', COR_EVENTO)}
         <Text style={{ color: corTexto, fontSize: 16, fontWeight: '800' }}>{d.titulo}</Text>
         {(!!d.data || !!d.hora) && (

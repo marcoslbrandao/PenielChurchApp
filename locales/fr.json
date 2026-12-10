@@ -2014,7 +2014,12 @@
     "erroSuspenso": "Vous êtes suspendu des discussions.",
     "erroSemAcesso": "Impossible d’ouvrir cette conversation.",
     "erroMotivo": "Indiquez le motif (au moins 5 lettres).",
-    "erroSoMenor": "Seuls les adolescents peuvent générer ce code."
+    "erroSoMenor": "Seuls les adolescents peuvent générer ce code.",
+    "apagar": "Supprimer",
+    "apagarTitulo": "Supprimer la conversation",
+    "apagarTexto": "La conversation avec {{nome}} est supprimée seulement pour vous. {{nome}} voit toujours les messages.",
+    "apagarTextoGrupo": "Le groupe « {{nome}} » est supprimé seulement pour vous ; vous restez dans le groupe. Si un nouveau message arrive, il revient dans la liste.",
+    "apagarErro": "Impossible de supprimer pour le moment. Réessayez."
   },
   "supervisores": {
     "titulo": "Superviseurs de protection",

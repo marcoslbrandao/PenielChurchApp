@@ -192,3 +192,10 @@ export async function apagarGrupo(conversa: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('grupo_conversa_apagar', { p_conversa: conversa });
   return !error && data === true;
 }
+
+/** Apagar conversa só para mim (10/12/2026): some da minha lista; a outra
+ *  pessoa continua vendo. Mensagem nova depois traz a conversa de volta. */
+export async function apagarConversaParaMim(conversa: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc('apagar_conversa_para_mim', { p_conversa: conversa });
+  return !error && data === true;
+}

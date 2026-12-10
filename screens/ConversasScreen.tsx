@@ -23,6 +23,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Swipeable from 'react-native-gesture-handler/Swipeable';
 import { useAuth } from '../lib/useAuth';
 import { useAcesso } from '../lib/acesso';
 import { useTheme, type ThemeColors } from '../lib/theme';
@@ -42,7 +43,7 @@ import { urlDaMidia } from '../lib/chatGeral';
 import {
   minhasConversas, membrosParaConversa, abrirConversa, minhaSituacao, definirMinhaDataNascimento,
   definirAceitaPrivadas, gerarCodigoVinculo, usarCodigoVinculo, conversasDosMeusFilhos,
-  supervisaoConversas, supervisaoLer, erroDaConversa,
+  supervisaoConversas, supervisaoLer, erroDaConversa, apagarConversaParaMim,
   type ConversaResumo, type MembroParaConversa, type SituacaoPrivadas, type ConversaDoFilho,
   type ConversaSupervisao, type MensagemSupervisao,
 } from '../lib/conversas';
@@ -330,6 +331,27 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
     return c.grupo && c.ultima_autor ? `${c.ultima_autor.split(' ')[0]}: ${corpo}` : corpo;
   };
 
+  // ── Apagar conversa só para mim (10/12/2026) ─────────────────────────────
+  // Arrasta a linha para a esquerda → botão vermelho "Apagar" → confirma.
+  const abertas = useRef(new Map<string, Swipeable | null>());
+  const confirmarApagar = (c: ConversaResumo) => {
+    Alert.alert(
+      t('conversas.apagarTitulo'),
+      t(c.grupo ? 'conversas.apagarTextoGrupo' : 'conversas.apagarTexto', { nome: c.outro_nome }),
+      [
+        { text: t('common.cancelar'), style: 'cancel', onPress: () => abertas.current.get(c.conversa_id)?.close() },
+        {
+          text: t('conversas.apagar'), style: 'destructive',
+          onPress: async () => {
+            setLista(l => l.filter(x => x.conversa_id !== c.conversa_id));
+            const ok = await apagarConversaParaMim(c.conversa_id);
+            if (!ok) { Alert.alert(t('conversas.apagarTitulo'), t('conversas.apagarErro')); carregar(); }
+          },
+        },
+      ],
+    );
+  };
+
   // ── Render ────────────────────────────────────────────────────────────────
   if (!carregandoPapel && !ehMembro) {
     return (
@@ -407,6 +429,22 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
             </View>
           )}
           renderItem={({ item: c }) => (
+            <Swipeable
+              ref={r => { abertas.current.set(c.conversa_id, r); }}
+              friction={1.5}
+              rightThreshold={50}
+              overshootRight={false}
+              onSwipeableWillOpen={() => {
+                // Só uma linha aberta por vez, como no WhatsApp.
+                abertas.current.forEach((sw, id) => { if (id !== c.conversa_id) sw?.close(); });
+              }}
+              renderRightActions={() => (
+                <TouchableOpacity style={s.apagarAcao} onPress={() => confirmarApagar(c)} accessibilityLabel={t('conversas.apagar')}>
+                  <Ionicons name="trash-outline" size={20} color="#fff" />
+                  <Text style={s.apagarAcaoTexto}>{t('conversas.apagar')}</Text>
+                </TouchableOpacity>
+              )}
+            >
             <TouchableOpacity style={s.linha} onPress={() => setAberta(abertaDe(c))}>
               {c.grupo && c.grupo_foto ? (
                 <FotoDoGrupo caminho={c.grupo_foto} estilo={s.avatarIcone} />
@@ -432,6 +470,7 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
                 )}
               </View>
             </TouchableOpacity>
+            </Swipeable>
           )}
         />
       )}
@@ -777,6 +816,8 @@ function estilos(C: ThemeColors) {
       borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border, backgroundColor: C.surface,
     },
     linhaMeio: { flex: 1, minWidth: 0 },
+    apagarAcao: { width: 92, backgroundColor: '#D93025', alignItems: 'center', justifyContent: 'center', gap: 3 },
+    apagarAcaoTexto: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
     avatarIcone: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
     nome: { fontSize: 15, fontWeight: '700', color: C.text },
     previa: { fontSize: 13, color: C.textMuted, marginTop: 2 },

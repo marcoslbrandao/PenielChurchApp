@@ -2067,7 +2067,12 @@
     "erroSuspenso": "You are suspended from the chats.",
     "erroSemAcesso": "This chat could not be opened.",
     "erroMotivo": "Please write the reason (at least 5 letters).",
-    "erroSoMenor": "Only teenagers can generate this code."
+    "erroSoMenor": "Only teenagers can generate this code.",
+    "apagar": "Delete",
+    "apagarTitulo": "Delete chat",
+    "apagarTexto": "The chat with {{nome}} will be deleted only for you. {{nome}} will still see the messages.",
+    "apagarTextoGrupo": "The group \"{{nome}}\" will be deleted only for you; you stay in the group. If a new message arrives, it comes back to the list.",
+    "apagarErro": "Could not delete right now. Please try again."
   },
   "supervisores": {
     "titulo": "Safeguarding supervisors",

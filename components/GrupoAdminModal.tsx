@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput,
-  Modal, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Linking,
+  Modal, ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Linking, Image, Switch,
 } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
 import type { TextInputProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
@@ -11,6 +14,33 @@ import { binarioTemSeletorDeArquivos, escolherArquivo, formatarTamanho, type Arq
 import { enviarMaterialDoGrupo, MATERIAL_MAX_BYTES } from '../lib/materiaisDrive';
 
 type Secao = 'aviso' | 'encontro' | 'devocional' | 'short' | 'material';
+
+// Capa do evento do grupo (10/12/2026): mesmo bucket público 'eventos' da
+// Agenda, na pasta do grupo (grupos/<grupo>/...). A regra do Storage deixa o
+// líder enviar só na pasta do PRÓPRIO grupo.
+async function escolherCapaDoEvento(): Promise<string | null> {
+  const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permissao.granted) {
+    Alert.alert('Permissão necessária', 'Precisamos de acesso às suas fotos para escolher a imagem do evento.');
+    return null;
+  }
+  const r = await ImagePicker.launchImageLibraryAsync({
+    // No iOS o corte do sistema é sempre quadrado: lá a foto vai inteira.
+    mediaTypes: ['images'], allowsEditing: Platform.OS === 'android', aspect: [2, 1], quality: 0.7,
+  });
+  if (r.canceled || !r.assets?.[0]) return null;
+  return r.assets[0].uri;
+}
+
+async function enviarCapaDoEvento(grupo: string, uriLocal: string): Promise<string> {
+  const ext = (uriLocal.split('.').pop()?.toLowerCase() ?? 'jpg') === 'png' ? 'png' : 'jpg';
+  const base64 = await FileSystem.readAsStringAsync(uriLocal, { encoding: FileSystem.EncodingType.Base64 });
+  const caminho = `grupos/${grupo}/${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from('eventos')
+    .upload(caminho, decode(base64), { contentType: ext === 'png' ? 'image/png' : 'image/jpeg', upsert: true });
+  if (error) throw error;
+  return supabase.storage.from('eventos').getPublicUrl(caminho).data.publicUrl;
+}
 
 // Material do grupo (05/12/2026): o líder escolhe o arquivo no celular e ele
 // vai para a pasta do grupo no Drive da igreja, no nome da IGREJA (não ocupa o
@@ -67,6 +97,7 @@ export type EncontroParaEditar = {
   id: string; titulo: string; descricao: string; dataISO: string;
   horario: string; local: string; tipo: 'presencial' | 'online' | 'casa';
   linkOnline: string | null; horaInicio: string | null; roteiro: string | null;
+  imagemUrl?: string | null; naAgenda?: boolean;
 };
 
 type EncontroOpcao = { id: string; titulo: string; data: string };
@@ -127,6 +158,14 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
   const [encLink, setEncLink] = useState('');
   const [encRoteiro, setEncRoteiro] = useState('');
   const [encTipo, setEncTipo] = useState<'presencial' | 'online' | 'casa'>('presencial');
+  // Imagem: `encImagemLocal` = escolhida agora (ainda não enviada);
+  // `encImagemUrl` = a que já está publicada (edição).
+  const [encImagemLocal, setEncImagemLocal] = useState<string | null>(null);
+  const [encImagemUrl, setEncImagemUrl] = useState<string | null>(null);
+  // Padrão para todos os grupos (10/12/2026): entra na Agenda da igreja e vai
+  // para o chat do grupo. O líder desliga se for algo só do grupo.
+  const [encNaAgenda, setEncNaAgenda] = useState(true);
+  const [encNoChat, setEncNoChat] = useState(true);
 
   const [saving, setSaving] = useState(false);
 
@@ -145,6 +184,7 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
       setArqEscolhido(null); setArqTitulo(''); setArqProgresso(null);
       setEncTitulo(''); setEncDescricao(''); setEncData(''); setEncHorario(''); setEncHoraInicio('');
       setEncLocal(''); setEncLink(''); setEncRoteiro(''); setEncTipo('presencial');
+      setEncImagemLocal(null); setEncImagemUrl(null); setEncNaAgenda(true); setEncNoChat(true);
     }
   }, [visible]);
 
@@ -178,6 +218,12 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
     setEncLink(e.linkOnline ?? '');
     setEncRoteiro(e.roteiro ?? '');
     setEncTipo(e.tipo);
+    setEncImagemLocal(null);
+    setEncImagemUrl(e.imagemUrl ?? null);
+    setEncNaAgenda(!!e.naAgenda);
+    // Na edição, mandar de novo no chat é opcional (desligado): uma correção
+    // de horário não precisa de um segundo cartão no chat.
+    setEncNoChat(false);
   }, [visible, encontroParaEditar?.id]);
 
   const publicarAviso = async () => {
@@ -287,6 +333,18 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
       Alert.alert('Atenção', 'A hora de início precisa estar no formato HH:MM (ex: 20:00).'); return;
     }
 
+    setSaving(true);
+    let imagemUrl = encImagemUrl;
+    if (encImagemLocal) {
+      try {
+        imagemUrl = await enviarCapaDoEvento(grupo, encImagemLocal);
+      } catch (e: any) {
+        setSaving(false);
+        Alert.alert('Erro', `Não foi possível enviar a imagem. ${e?.message ?? ''}`.trim());
+        return;
+      }
+    }
+
     const campos = {
       titulo: encTitulo.trim(),
       descricao: encDescricao.trim() || null,
@@ -297,27 +355,48 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
       link_online: encLink.trim() || null,
       roteiro: encRoteiro.trim() || null,
       tipo: encTipo,
+      imagem_url: imagemUrl,
       grupo,
     };
 
-    setSaving(true);
     // Editando: `update`, e NÃO um insert seguido de delete. O gatilho
     // `evento_grupo_no_mural` dispara no insert — refazer a linha mandaria um
     // push novo a cada correção de horário, e o grupo receberia "Novo
     // encontro" três vezes pelo mesmo encontro.
-    const { error } = encontroParaEditar
-      ? await supabase.from('grupo_eventos').update(campos).eq('id', encontroParaEditar.id)
-      : await supabase.from('grupo_eventos').insert(campos);
+    let eventoId = encontroParaEditar?.id ?? null;
+    if (encontroParaEditar) {
+      const { error } = await supabase.from('grupo_eventos').update(campos).eq('id', encontroParaEditar.id);
+      if (error) { setSaving(false); Alert.alert('Erro', error.message); return; }
+    } else {
+      const { data, error } = await supabase.from('grupo_eventos').insert(campos).select('id').single();
+      if (error || !data) { setSaving(false); Alert.alert('Erro', error?.message ?? 'Não foi possível salvar.'); return; }
+      eventoId = data.id;
+    }
+
+    // Agenda da igreja + cartão no chat do grupo (10/12/2026). Na edição a
+    // função também tira da Agenda quando o líder desligou a opção.
+    let avisoExtra = '';
+    const mexeNaAgenda = encNaAgenda || !!encontroParaEditar?.naAgenda;
+    if (eventoId && (mexeNaAgenda || encNoChat)) {
+      const { error } = await supabase.rpc('publicar_evento_do_grupo', {
+        p_evento: eventoId, p_agenda: encNaAgenda, p_chat: encNoChat, p_cor: cor,
+      });
+      if (error) avisoExtra = '\n\nO evento foi salvo, mas não deu para colocar na Agenda/chat agora. Tente editar e salvar de novo.';
+      else {
+        const partes = [encNaAgenda ? 'na Agenda da igreja' : null, encNoChat ? `no chat do ${grupoNome}` : null].filter(Boolean);
+        if (partes.length) avisoExtra = `\n\nTambém foi ${encontroParaEditar ? 'atualizado' : 'colocado'} ${partes.join(' e ')}.`;
+      }
+    }
     setSaving(false);
-    if (error) { Alert.alert('Erro', error.message); return; }
     Alert.alert(
       encontroParaEditar ? 'Salvo' : 'Publicado',
-      encontroParaEditar
+      (encontroParaEditar
         ? 'Encontro atualizado. O grupo não recebe notificação nova por uma correção.'
-        : `Encontro publicado pro grupo ${grupoNome}.`,
+        : `Encontro publicado pro grupo ${grupoNome}.`) + avisoExtra,
     );
     setEncTitulo(''); setEncDescricao(''); setEncData(''); setEncHorario(''); setEncHoraInicio('');
     setEncLocal(''); setEncLink(''); setEncRoteiro('');
+    setEncImagemLocal(null); setEncImagemUrl(null); setEncNaAgenda(true); setEncNoChat(true);
     onSaved?.();
     if (encontroParaEditar) onClose();
   };
@@ -425,6 +504,44 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
                     placeholder={'Ex:\n1. Leitura de Romanos 8\n2. Perguntas de discussão\n3. Oração final'}
                     multiline height={120}
                   />
+                  <View style={s.fieldWrap}>
+                    <Text style={s.fieldLabel}>Imagem do evento (opcional)</Text>
+                    {(encImagemLocal || encImagemUrl) ? (
+                      <View>
+                        <Image source={{ uri: encImagemLocal ?? encImagemUrl! }} style={s.capaPreview} resizeMode="cover" />
+                        <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+                          <TouchableOpacity onPress={async () => { const u = await escolherCapaDoEvento(); if (u) setEncImagemLocal(u); }}>
+                            <Text style={{ color: cor, fontWeight: '700' }}>Trocar imagem</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity onPress={() => { setEncImagemLocal(null); setEncImagemUrl(null); }}>
+                            <Text style={{ color: C.textMuted, fontWeight: '700' }}>Tirar imagem</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={[s.capaBotao, { borderColor: cor }]}
+                        onPress={async () => { const u = await escolherCapaDoEvento(); if (u) setEncImagemLocal(u); }}
+                      >
+                        <Ionicons name="image-outline" size={20} color={cor} />
+                        <Text style={{ color: cor, fontWeight: '700' }}>Escolher imagem</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                  <View style={s.opcaoLinha}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.opcaoTitulo}>Mostrar na Agenda da igreja</Text>
+                      <Text style={s.opcaoSub}>Todos veem na Agenda, como evento especial, com a imagem.</Text>
+                    </View>
+                    <Switch value={encNaAgenda} onValueChange={setEncNaAgenda} trackColor={{ true: cor, false: C.border }} />
+                  </View>
+                  <View style={s.opcaoLinha}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.opcaoTitulo}>{encontroParaEditar ? `Mandar de novo no chat do ${grupoNome}` : `Compartilhar no chat do ${grupoNome}`}</Text>
+                      <Text style={s.opcaoSub}>Vai como cartão de evento, com Vou / Talvez / Não vou.</Text>
+                    </View>
+                    <Switch value={encNoChat} onValueChange={setEncNoChat} trackColor={{ true: cor, false: C.border }} />
+                  </View>
                   <Text style={s.hint}>
                     Com a hora de início preenchida, quem é do grupo recebe um lembrete 30 minutos antes, com o link junto. Sem ela, o encontro continua normal — só não tem lembrete.
                   </Text>
@@ -612,6 +729,11 @@ function buildStyles(C: PaletaGrupoAdmin) { return StyleSheet.create({
   pill: { borderWidth: 1, borderColor: C.border, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, backgroundColor: C.inputBg },
   pillText: { fontSize: 12, color: C.textMuted, fontWeight: '600' },
   hint: { fontSize: 11, color: C.textMuted, marginBottom: 10, marginTop: -6, lineHeight: 16 },
+  capaPreview: { width: '100%', aspectRatio: 2, borderRadius: 12, backgroundColor: C.inputBg },
+  capaBotao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 12, paddingVertical: 18 },
+  opcaoLinha: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, marginBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  opcaoTitulo: { fontSize: 14, fontWeight: '700', color: C.text },
+  opcaoSub: { fontSize: 11.5, color: C.textMuted, marginTop: 2, lineHeight: 16 },
   arqCaixa: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, padding: 14, marginBottom: 14, backgroundColor: C.inputBg },
   arqNome: { fontSize: 14, fontWeight: '700', color: C.text },
   arqInfo: { fontSize: 12, color: C.textMuted, marginTop: 2 },

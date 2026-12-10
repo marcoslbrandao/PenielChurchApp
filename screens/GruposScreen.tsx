@@ -73,6 +73,8 @@ type GrupoEvento = {
   horaInicio: string | null;
   roteiro: string | null;
   chamadaFeitaEm: string | null;
+  imagemUrl?: string | null;
+  agendaId?: string | null;
   // Criado pelo gerador semanal (`gerar_encontros_recorrentes`). Muda duas
   // coisas: só o PRÓXIMO gerado aparece na lista, e apagá-lo avisa que aquela
   // sexta passa a ser pulada de vez.
@@ -205,6 +207,9 @@ function GrupoEventoCard({ evento, tag, podeEditar, onEditar, onApagar, onNotifi
   const dataLabel = formatDataEvento(evento.dataISO, i18n.language);
   return (
     <TouchableOpacity style={s.eventoCard} activeOpacity={onAbrir ? 0.85 : 1} onPress={onAbrir} disabled={!onAbrir}>
+      {!!evento.imagemUrl && (
+        <Image source={{ uri: evento.imagemUrl }} style={{ width: '100%', aspectRatio: 2, borderRadius: 10, marginBottom: 10 }} resizeMode="cover" />
+      )}
       <View style={s.eventoTop}>
         <Text style={s.eventoTitulo}>{titulo}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -877,6 +882,7 @@ export default function GruposScreen() {
       linkOnline: e.link_online ?? null, horaInicio: e.hora_inicio ?? null, roteiro: e.roteiro ?? null,
       geradoAutomaticamente: !!e.gerado_automaticamente,
       chamadaFeitaEm: e.chamada_feita_em ?? null,
+      imagemUrl: e.imagem_url ?? null, agendaId: e.agenda_id ?? null,
     });
     setEventos((eventosData ?? []).map(paraEvento));
     setAulasAnteriores((passadosData ?? []).map(paraEvento));
@@ -1410,6 +1416,8 @@ export default function GruposScreen() {
           linkOnline: encontroEditando.linkOnline,
           horaInicio: encontroEditando.horaInicio,
           roteiro: encontroEditando.roteiro,
+          imagemUrl: encontroEditando.imagemUrl ?? null,
+          naAgenda: !!encontroEditando.agendaId,
         }}
         onClose={() => { setAdminModalVisible(false); setEncontroEditando(null); }}
         onSaved={() => fetchGrupoData(activeTab, temAcessoConteudo)}

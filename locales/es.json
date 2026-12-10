@@ -2014,7 +2014,12 @@
     "erroSuspenso": "Estás suspendido de los chats.",
     "erroSemAcesso": "No se pudo abrir esta conversación.",
     "erroMotivo": "Escribe el motivo (al menos 5 letras).",
-    "erroSoMenor": "Solo los adolescentes generan este código."
+    "erroSoMenor": "Solo los adolescentes generan este código.",
+    "apagar": "Eliminar",
+    "apagarTitulo": "Eliminar chat",
+    "apagarTexto": "El chat con {{nome}} se elimina solo para ti. {{nome}} sigue viendo los mensajes.",
+    "apagarTextoGrupo": "El grupo \"{{nome}}\" se elimina solo para ti; sigues en el grupo. Si llega un mensaje nuevo, vuelve a la lista.",
+    "apagarErro": "No se pudo eliminar ahora. Inténtalo de nuevo."
   },
   "supervisores": {
     "titulo": "Supervisores de protección",

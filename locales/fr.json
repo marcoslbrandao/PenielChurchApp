@@ -2594,7 +2594,15 @@
     "verRespostas": "Voir qui vient",
     "versiculo": "Verset",
     "voceEstaOrando": "Vous priez 🙏",
-    "vou": "J'y vais"
+    "vou": "J'y vais",
+    "imagemEvento": "Image de l'événement",
+    "adicionarImagem": "Ajouter une image",
+    "trocarImagem": "Changer l'image",
+    "tirarImagem": "Retirer l'image",
+    "semPermissaoFotos": "Nous avons besoin d'accéder à vos photos pour choisir l'image.",
+    "erroImagem": "Impossible d'envoyer l'image. Vérifiez la connexion et réessayez.",
+    "naAgenda": "Ajouter aussi à l'Agenda de l'église",
+    "naAgendaSub": "Et aux Prochains événements du groupe. Il faut la date."
   },
   "planos": {
     "titulo": "Plans de lecture",

@@ -2594,7 +2594,15 @@
     "verRespostas": "Ver quién va",
     "versiculo": "Versículo",
     "voceEstaOrando": "Estás orando 🙏",
-    "vou": "Voy"
+    "vou": "Voy",
+    "imagemEvento": "Imagen del evento",
+    "adicionarImagem": "Añadir imagen",
+    "trocarImagem": "Cambiar imagen",
+    "tirarImagem": "Quitar imagen",
+    "semPermissaoFotos": "Necesitamos acceso a tus fotos para elegir la imagen.",
+    "erroImagem": "No se pudo subir la imagen. Revisa tu conexión e inténtalo de nuevo.",
+    "naAgenda": "Añadir también a la Agenda de la iglesia",
+    "naAgendaSub": "Y a Próximos eventos del grupo. Necesita la fecha."
   },
   "planos": {
     "titulo": "Planes de lectura",

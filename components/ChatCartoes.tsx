@@ -11,14 +11,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, Modal, TextInput, ScrollView, Pressable, ActivityIndicator,
-  FlatList, Image, Linking, Platform, KeyboardAvoidingView, useWindowDimensions,
+  FlatList, Image, Linking, Platform, KeyboardAvoidingView, useWindowDimensions, Alert, Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../lib/supabase';
 import {
-  lerCartao, responderCartao, dataCurta, dataISO, linksDoTexto, minhasFavoritas,
+  lerCartao, responderCartao, dataCurta, dataISO, linksDoTexto, minhasFavoritas, escolherImagemDoEvento,
   type Cartao, type RespostaCartao, type DadosEvento, type Favorita,
 } from '../lib/chatCartoes';
 import { deLinha, type FonteChat } from '../lib/chatFonte';
@@ -314,8 +314,13 @@ export function CriarOracaoModal({ visivel, cor, C, onFechar, onCriar }: {
 // ── Criar evento ────────────────────────────────────────────────────────────
 type EventoAgenda = { id: string; nome: string; data: string | null; horario: string | null; local: string | null };
 
-export function CriarEventoModal({ visivel, cor, C, onFechar, onCriar }: {
-  visivel: boolean; cor: string; C: Cores; onFechar: () => void; onCriar: (d: DadosEvento) => Promise<boolean>;
+export type ExtraEvento = { imagemLocal: string | null; naAgenda: boolean };
+
+export function CriarEventoModal({ visivel, cor, C, onFechar, onCriar, podeAgenda }: {
+  visivel: boolean; cor: string; C: Cores; onFechar: () => void;
+  onCriar: (d: DadosEvento, extra: ExtraEvento) => Promise<boolean>;
+  /** Líder/admin no chat de um grupo: pode pôr o evento também na Agenda (10/12/2026). */
+  podeAgenda?: boolean;
 }) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
@@ -326,10 +331,13 @@ export function CriarEventoModal({ visivel, cor, C, onFechar, onCriar }: {
   const [agendaId, setAgendaId] = useState<string | null>(null);
   const [agenda, setAgenda] = useState<EventoAgenda[]>([]);
   const [enviando, setEnviando] = useState(false);
+  const [imagemLocal, setImagemLocal] = useState<string | null>(null);
+  const [naAgenda, setNaAgenda] = useState(true);
 
   useEffect(() => {
     if (!visivel) return;
     setTitulo(''); setData(''); setHora(''); setLocal(''); setAgendaId(null);
+    setImagemLocal(null); setNaAgenda(true);
     const hoje = new Date();
     const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}-${String(hoje.getDate()).padStart(2, '0')}`;
     supabase.from('agenda_eventos').select('id, nome, data, horario, local').eq('recorrente', false).gte('data', iso)
@@ -343,7 +351,15 @@ export function CriarEventoModal({ visivel, cor, C, onFechar, onCriar }: {
     setData(d.length > 4 ? `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}` : d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d);
   };
   const dataOk = !data.trim() || !!dataISO(data);
-  const pode = titulo.trim().length > 0 && dataOk && !enviando;
+  // Na Agenda o evento precisa de data (evento já escolhido da Agenda não cria outro).
+  const vaiParaAgenda = !!podeAgenda && naAgenda && !agendaId;
+  const pode = titulo.trim().length > 0 && dataOk && (!vaiParaAgenda || !!dataISO(data)) && !enviando;
+
+  const escolherImagem = async () => {
+    const r = await escolherImagemDoEvento();
+    if (r === 'sem_permissao') Alert.alert(t('cartoes.imagemEvento'), t('cartoes.semPermissaoFotos'));
+    else if (r) setImagemLocal(r);
+  };
 
   const usarDaAgenda = (e: EventoAgenda) => {
     setTitulo(e.nome);
@@ -359,7 +375,7 @@ export function CriarEventoModal({ visivel, cor, C, onFechar, onCriar }: {
     const ok = await onCriar({
       titulo: titulo.trim(), data: data.trim() ? dataISO(data) ?? undefined : undefined,
       hora: hora.trim() || undefined, local: local.trim() || undefined, agenda_id: agendaId ?? undefined,
-    });
+    }, { imagemLocal, naAgenda: vaiParaAgenda });
     setEnviando(false);
     if (ok) onFechar();
   };
@@ -399,6 +415,31 @@ export function CriarEventoModal({ visivel, cor, C, onFechar, onCriar }: {
           </View>
           <TextInput style={[st.campo, { backgroundColor: C.inputBg, color: C.text }]} placeholder={t('cartoes.localPlaceholder')}
             placeholderTextColor={C.textMuted} value={local} onChangeText={setLocal} maxLength={200} />
+          {/* Imagem do evento (10/12/2026) */}
+          {imagemLocal ? (
+            <View style={{ gap: 8 }}>
+              <Image source={{ uri: imagemLocal }} style={{ width: '100%', aspectRatio: 2, borderRadius: 12 }} resizeMode="cover" />
+              <View style={{ flexDirection: 'row', gap: 18 }}>
+                <TouchableOpacity onPress={escolherImagem}><Text style={{ color: COR_EVENTO, fontWeight: '700' }}>{t('cartoes.trocarImagem')}</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setImagemLocal(null)}><Text style={{ color: C.textMuted, fontWeight: '700' }}>{t('cartoes.tirarImagem')}</Text></TouchableOpacity>
+              </View>
+            </View>
+          ) : (
+            <TouchableOpacity onPress={escolherImagem}
+              style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1.5, borderStyle: 'dashed', borderColor: COR_EVENTO, borderRadius: 12, paddingVertical: 16 }}>
+              <Ionicons name="image-outline" size={20} color={COR_EVENTO} />
+              <Text style={{ color: COR_EVENTO, fontWeight: '700' }}>{t('cartoes.adicionarImagem')}</Text>
+            </TouchableOpacity>
+          )}
+          {podeAgenda && !agendaId && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: C.text, fontWeight: '700', fontSize: 14 }}>{t('cartoes.naAgenda')}</Text>
+                <Text style={{ color: C.textMuted, fontSize: 12, lineHeight: 17, marginTop: 2 }}>{t('cartoes.naAgendaSub')}</Text>
+              </View>
+              <Switch value={naAgenda} onValueChange={setNaAgenda} trackColor={{ true: COR_EVENTO, false: C.inputBg }} />
+            </View>
+          )}
           <Text style={{ color: C.textMuted, fontSize: 12.5, lineHeight: 18 }}>{t('cartoes.eventoDica')}</Text>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -403,7 +403,8 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
 
   const SECOES: { id: Secao; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
     { id: 'aviso', label: 'Aviso', icon: 'megaphone-outline' },
-    { id: 'encontro', label: 'Encontro', icon: 'calendar-outline' },
+    // "Evento" (10/12/2026): é onde o líder cria o evento do grupo, com imagem.
+    { id: 'encontro', label: 'Evento', icon: 'calendar-outline' },
     { id: 'devocional', label: 'Devocional', icon: 'book-outline' },
     { id: 'short', label: 'Short', icon: 'film-outline' },
     { id: 'material', label: 'Material', icon: 'document-text-outline' },
@@ -484,26 +485,6 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
                     </View>
                   </View>
                   <Field s={s} C={C} label="Título" value={encTitulo} onChangeText={setEncTitulo} placeholder="Ex: Café da manhã das mulheres" />
-                  <Field s={s} C={C} label="Data" value={encData} onChangeText={setEncData} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
-                  <Field s={s} C={C} label="Horário" value={encHorario} onChangeText={setEncHorario} placeholder="Ex: 10h às 12h" />
-                  <Field
-                    s={s} C={C} label="Hora de início (opcional)" value={encHoraInicio} onChangeText={setEncHoraInicio}
-                    placeholder="HH:MM — ex: 20:00" keyboardType="numbers-and-punctuation"
-                  />
-                  <Field
-                    s={s} C={C} label="Local" value={encLocal} onChangeText={setEncLocal}
-                    placeholder={encTipo === 'online' ? 'Ex: Zoom' : encTipo === 'casa' ? 'Ex: casa da Ana — Reading' : 'Ex: Salão da igreja'}
-                  />
-                  <Field
-                    s={s} C={C} label="Link do Zoom (opcional)" value={encLink} onChangeText={setEncLink}
-                    placeholder="https://zoom.us/j/..." autoCapitalize="none"
-                  />
-                  <Field s={s} C={C} label="Descrição (opcional)" value={encDescricao} onChangeText={setEncDescricao} placeholder="Detalhes, o que levar..." multiline height={90} />
-                  <Field
-                    s={s} C={C} label="Roteiro da aula (opcional)" value={encRoteiro} onChangeText={setEncRoteiro}
-                    placeholder={'Ex:\n1. Leitura de Romanos 8\n2. Perguntas de discussão\n3. Oração final'}
-                    multiline height={120}
-                  />
                   <View style={s.fieldWrap}>
                     <Text style={s.fieldLabel}>Imagem do evento (opcional)</Text>
                     {(encImagemLocal || encImagemUrl) ? (
@@ -528,6 +509,26 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
                       </TouchableOpacity>
                     )}
                   </View>
+                  <Field s={s} C={C} label="Data" value={encData} onChangeText={setEncData} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
+                  <Field s={s} C={C} label="Horário" value={encHorario} onChangeText={setEncHorario} placeholder="Ex: 10h às 12h" />
+                  <Field
+                    s={s} C={C} label="Hora de início (opcional)" value={encHoraInicio} onChangeText={setEncHoraInicio}
+                    placeholder="HH:MM — ex: 20:00" keyboardType="numbers-and-punctuation"
+                  />
+                  <Field
+                    s={s} C={C} label="Local" value={encLocal} onChangeText={setEncLocal}
+                    placeholder={encTipo === 'online' ? 'Ex: Zoom' : encTipo === 'casa' ? 'Ex: casa da Ana — Reading' : 'Ex: Salão da igreja'}
+                  />
+                  <Field
+                    s={s} C={C} label="Link do Zoom (opcional)" value={encLink} onChangeText={setEncLink}
+                    placeholder="https://zoom.us/j/..." autoCapitalize="none"
+                  />
+                  <Field s={s} C={C} label="Descrição (opcional)" value={encDescricao} onChangeText={setEncDescricao} placeholder="Detalhes, o que levar..." multiline height={90} />
+                  <Field
+                    s={s} C={C} label="Roteiro da aula (opcional)" value={encRoteiro} onChangeText={setEncRoteiro}
+                    placeholder={'Ex:\n1. Leitura de Romanos 8\n2. Perguntas de discussão\n3. Oração final'}
+                    multiline height={120}
+                  />
                   <View style={s.opcaoLinha}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.opcaoTitulo}>Mostrar na Agenda da igreja</Text>

@@ -57,8 +57,10 @@ import { ArrastarParaResponder, EnqueteCartao, CriarEnqueteModal, EncaminharModa
 import { CartaoNaBolha, CriarOracaoModal, CriarEventoModal, EscolherContatoModal, MidiaDoChatModal, FavoritasModal } from './ChatCartoes';
 import {
   criarCartao, textoDoCartao, idsFavoritos, favoritar, desfavoritar, idsOcultos, ocultarParaMim,
+  enviarImagemDoEvento, criarEventoDoGrupoPeloChat,
   type TipoCartao, type DadosEvento,
 } from '../lib/chatCartoes';
+import type { ExtraEvento } from './ChatCartoes';
 import type { MembroParaConversa } from '../lib/conversas';
 import { LeitorModal, versaoPadraoDoIdioma, versoes } from '../screens/BibleScreen';
 import { livrosAT, livrosNT, type Livro } from '../lib/bibliaLivros';
@@ -933,7 +935,31 @@ export default function ChatGeralModal({
     }
   };
   const enviarOracao = (pedido: string) => enviarCartao('oracao', { pedido }, pedido);
-  const enviarEvento = (d: DadosEvento) => enviarCartao('evento', d, `${d.titulo} ${d.local ?? ''}`);
+  // Evento com imagem (10/12/2026). No chat de um grupo, o líder pode criar
+  // o evento já na aba do grupo + Agenda da igreja; o cartão vem junto.
+  const enviarEvento = async (d: DadosEvento, extra?: ExtraEvento): Promise<boolean> => {
+    if (barrarSeOfensivo(`${d.titulo} ${d.local ?? ''}`, t)) return false;
+    let dados: DadosEvento = d;
+    if (extra?.imagemLocal) {
+      try {
+        dados = { ...d, imagem: await enviarImagemDoEvento(extra.imagemLocal, userId) };
+      } catch (e: any) {
+        Alert.alert(t('chatGeral.erroEnviar'), t('cartoes.erroImagem'));
+        return false;
+      }
+    }
+    if (extra?.naAgenda && fonte.tipo === 'grupo' && fonte.grupo) {
+      try {
+        await criarEventoDoGrupoPeloChat(fonte.grupo, dados, fonte.cor);
+        return true;
+      } catch (e: any) {
+        const traduzido = erroDaConversa(t, e?.message);
+        Alert.alert(t('chatGeral.erroEnviar'), traduzido ?? e?.message ?? t('chatGeral.erroEnviarTexto'));
+        return false;
+      }
+    }
+    return enviarCartao('evento', dados, '');
+  };
   const enviarContato = (m: MembroParaConversa) => enviarCartao('contato', { user_id: m.user_id, nome: m.nome }, '');
 
   const abrirVersiculoDoCartao = (d: any) => {
@@ -1476,7 +1502,8 @@ export default function ChatGeralModal({
         />
         <CriarEnqueteModal visivel={enqueteAberta} cor={COR} C={C} onFechar={() => setEnqueteAberta(false)} onCriar={enviarEnquete} />
         <CriarOracaoModal visivel={oracaoAberta} cor={COR} C={C} onFechar={() => setOracaoAberta(false)} onCriar={enviarOracao} />
-        <CriarEventoModal visivel={eventoAberto} cor={COR} C={C} onFechar={() => setEventoAberto(false)} onCriar={enviarEvento} />
+        <CriarEventoModal visivel={eventoAberto} cor={COR} C={C} onFechar={() => setEventoAberto(false)} onCriar={enviarEvento}
+          podeAgenda={fonte.tipo === 'grupo' && moderaChat} />
         <EscolherContatoModal visivel={contatoAberto} cor={COR} C={C} onFechar={() => setContatoAberto(false)} onEscolher={enviarContato} />
         <MidiaDoChatModal visivel={midiaAberta} fonte={fonte} cor={(cs.header.backgroundColor as string) || COR} C={C}
           onFechar={() => setMidiaAberta(false)} onIrPara={irParaMensagem} />

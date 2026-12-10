@@ -9,6 +9,10 @@
 // Mais: mensagens favoritas (estrela) e "apagar só para mim".
 // Regras no banco: migração 20261203200000_chat_cartoes_favoritas.
 
+import { Platform } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import * as FileSystem from 'expo-file-system/legacy';
+import { decode } from 'base64-arraybuffer';
 import { supabase } from './supabase';
 import type { MensagemGeral } from './chatGeral';
 import { chaveDaFonte, paraLinha, type FonteChat } from './chatFonte';
@@ -57,6 +61,39 @@ export function dataISO(br: string): string | null {
   const d = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
   if (d.getDate() !== Number(m[1]) || d.getMonth() !== Number(m[2]) - 1) return null;
   return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+}
+
+// ── Imagem do cartão de evento (10/12/2026) ─────────────────────────────────
+// Bucket público 'eventos', pasta chat/<id da pessoa>/ (regra no Storage).
+/** Abre a galeria. Devolve o arquivo local, 'sem_permissao' ou null (cancelou). */
+export async function escolherImagemDoEvento(): Promise<string | 'sem_permissao' | null> {
+  const p = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!p.granted) return 'sem_permissao';
+  const r = await ImagePicker.launchImageLibraryAsync({
+    // No iOS o corte do sistema é sempre quadrado: lá a foto vai inteira.
+    mediaTypes: ['images'], allowsEditing: Platform.OS === 'android', aspect: [2, 1], quality: 0.7,
+  });
+  if (r.canceled || !r.assets?.[0]) return null;
+  return r.assets[0].uri;
+}
+
+export async function enviarImagemDoEvento(uriLocal: string, userId: string): Promise<string> {
+  const ext = (uriLocal.split('.').pop()?.toLowerCase() ?? 'jpg') === 'png' ? 'png' : 'jpg';
+  const base64 = await FileSystem.readAsStringAsync(uriLocal, { encoding: FileSystem.EncodingType.Base64 });
+  const caminho = `chat/${userId}/${Date.now()}.${ext}`;
+  const { error } = await supabase.storage.from('eventos')
+    .upload(caminho, decode(base64), { contentType: ext === 'png' ? 'image/png' : 'image/jpeg', upsert: true });
+  if (error) throw error;
+  return supabase.storage.from('eventos').getPublicUrl(caminho).data.publicUrl;
+}
+
+/** Líder no chat do grupo: cria o evento na aba do grupo + Agenda + cartão no chat. */
+export async function criarEventoDoGrupoPeloChat(grupo: string, d: DadosEvento, cor: string): Promise<void> {
+  const { error } = await supabase.rpc('criar_evento_do_grupo_pelo_chat', {
+    p_grupo: grupo, p_titulo: d.titulo, p_data: d.data, p_hora: d.hora ?? null, p_local: d.local ?? null,
+    p_imagem: d.imagem ?? null, p_cor: cor,
+  });
+  if (error) throw error;
 }
 
 export async function criarCartao(chave: string, tipo: TipoCartao, dados: object): Promise<string> {

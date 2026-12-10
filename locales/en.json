@@ -2647,7 +2647,15 @@
     "verRespostas": "See who's going",
     "versiculo": "Verse",
     "voceEstaOrando": "You're praying 🙏",
-    "vou": "Going"
+    "vou": "Going",
+    "imagemEvento": "Event image",
+    "adicionarImagem": "Add image",
+    "trocarImagem": "Change image",
+    "tirarImagem": "Remove image",
+    "semPermissaoFotos": "We need access to your photos to choose the image.",
+    "erroImagem": "Could not upload the image. Check your connection and try again.",
+    "naAgenda": "Also add to the church Calendar",
+    "naAgendaSub": "And to the group's Upcoming events. Needs a date."
   },
   "planos": {
     "titulo": "Reading plans",

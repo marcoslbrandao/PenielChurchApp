@@ -444,10 +444,12 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
                   <View style={s.fieldWrap}>
                     <Text style={s.fieldLabel}>Tipo</Text>
                     <View style={s.pillsRow}>
-                      {(['geral', 'evento', 'urgente'] as const).map(tp => (
+                      {/* Sem "Evento" aqui (10/12/2026): evento se cria na aba "Evento" de cima,
+                          com imagem, Agenda e chat — o tipo repetido confundia. */}
+                      {(['geral', 'urgente'] as const).map(tp => (
                         <TouchableOpacity key={tp} style={[s.pill, avisoTipo === tp && { backgroundColor: cor + '22', borderColor: cor }]} onPress={() => setAvisoTipo(tp)}>
                           <Text style={[s.pillText, avisoTipo === tp && { color: cor, fontWeight: '700' }]}>
-                            {tp === 'geral' ? '📢 Geral' : tp === 'evento' ? '📅 Evento' : '🚨 Urgente'}
+                            {tp === 'geral' ? '📢 Geral' : '🚨 Urgente'}
                           </Text>
                         </TouchableOpacity>
                       ))}

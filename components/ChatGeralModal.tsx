@@ -34,7 +34,7 @@ import { registrarChatAberto } from '../lib/chatAberto';
 import BotaoNegrito from './BotaoNegrito';
 import EscolherEmoji from './EscolherEmoji';
 import MemesModal from './MemesModal';
-import { memeParaEnviar, salvarMemeDeUrl, type Meme } from '../lib/memes';
+import { memeParaEnviar, salvarMemeDeUrl, MEME_VIDEO_MAX_SEGUNDOS, type Meme } from '../lib/memes';
 import { gifParaEnviar, type Gif } from '../lib/gifs';
 import { colarDisponivel, temImagemParaColar, colarImagem } from '../lib/colarImagem';
 import { useEmojisFavoritos } from '../lib/emojisFavoritos';
@@ -53,6 +53,7 @@ import {
 import { encaminhar } from '../lib/encaminhar';
 import { pararAudioDoChat } from '../lib/audioDoChat';
 import { useDigitando, useEstaOnline } from '../lib/presenca';
+import GifDeVideo, { ehGifDeVideo } from './GifDeVideo';
 import { ArrastarParaResponder, EnqueteCartao, CriarEnqueteModal, EncaminharModal, AnexarFolha, type OpcaoAnexo } from './ChatExtras';
 import { CartaoNaBolha, CriarOracaoModal, CriarEventoModal, EscolherContatoModal, MidiaDoChatModal, FavoritasModal } from './ChatCartoes';
 import {
@@ -578,6 +579,9 @@ export default function ChatGeralModal({
     const a = await memeParaEnviar(m);
     setEnviando(false);
     if (!a) { Alert.alert(t('chatGeral.erroEnviar'), t('chatGeral.erroEnviarTexto')); return; }
+    // GIF em vídeo (do WhatsApp): vai como vídeo marcado de GIF, que toca
+    // mudo e em repetição na conversa.
+    if (a.video) { await enviarVideo({ uri: a.uri, mimeType: a.mimeType, width: a.width, height: a.height }, true); return; }
     await enviarImagem(a);
   };
   const enviarGif = async (g: Gif) => {
@@ -594,7 +598,7 @@ export default function ChatGeralModal({
     try {
       const url = await urlDaMidia(msg.midia_path, fonte.bucket);
       const r = await salvarMemeDeUrl(url, userId);
-      Alert.alert(t('memes.titulo'), r === 'ok' ? t('memes.salvo') : r === 'limite' ? t('memes.limite') : r);
+      Alert.alert(t('memes.titulo'), r === 'ok' ? t('memes.salvo') : r === 'limite' ? t('memes.limite') : r === 'grande' ? t('memes.grande') : r);
     } catch (e: any) {
       Alert.alert(t('memes.titulo'), e?.message ?? t('chatGeral.erroEnviarTexto'));
     }
@@ -606,7 +610,9 @@ export default function ChatGeralModal({
   // Vídeo da galeria: até 5 minutos e 50 MB (limite do Supabase). No iPhone o
   // sistema converte para H.264 em qualidade média (~480p), que toca em
   // qualquer celular: 5 min ficam em ~20–30 MB. 720p estourava os 50 MB.
-  const enviarVideo = async (asset: MidiaLocal): Promise<boolean> => {
+  // comoGif (18/12/2026): GIF em vídeo dos Meus — o nome termina em .gif.mp4
+  // e a conversa o mostra mudo e em repetição (GifDaMensagem).
+  const enviarVideo = async (asset: MidiaLocal, comoGif = false): Promise<boolean> => {
     const duracaoMs = Math.round(asset.duration ?? 0);
     if (duracaoMs > VIDEO_MAX_SEGUNDOS * 1000 + 4000) {
       Alert.alert(t('chatGeral.videoLongoTitulo'), t('chatGeral.videoLongo'));
@@ -622,8 +628,8 @@ export default function ChatGeralModal({
     setEnviando(true);
     let caminho: string | null = null;
     try {
-      caminho = await enviarArquivo(asset.uri, userId, ehMov ? 'mov' : 'mp4', ehMov ? 'video/quicktime' : 'video/mp4', false, destinoUpload);
-      const legenda = texto.trim();
+      caminho = await enviarArquivo(asset.uri, userId, `${comoGif ? 'gif.' : ''}${ehMov ? 'mov' : 'mp4'}`, ehMov ? 'video/quicktime' : 'video/mp4', false, destinoUpload);
+      const legenda = comoGif ? '' : texto.trim();
       await inserir({
         tipo: 'video', texto: legenda, midia_path: caminho,
         midia_largura: asset.width || null, midia_altura: asset.height || null,
@@ -1091,6 +1097,8 @@ export default function ChatGeralModal({
                 onLongPress={() => setMenuDe(m)}
                 obterUrl={obterUrl}
               />
+            ) : m.tipo === 'video' && m.midia_path && ehGifDeVideo(m.midia_path) ? (
+              <GifDaMensagem caminho={m.midia_path} largura={m.midia_largura} altura={m.midia_altura} onLongPress={() => setMenuDe(m)} />
             ) : m.tipo === 'video' && m.midia_path ? (
               <VideoDaMensagem
                 caminho={m.midia_path}
@@ -1587,7 +1595,7 @@ export default function ChatGeralModal({
                     texto={fixada?.mensagem_id === menuDe.id ? t('chatGeral.desafixar') : t('chatGeral.fixar')}
                     cor={C.text} onPress={() => alternarFixar(menuDe)} />
                 )}
-                {menuDe.tipo === 'imagem' && !!menuDe.midia_path && (
+                {(menuDe.tipo === 'imagem' || (menuDe.tipo === 'video' && (ehGifDeVideo(menuDe.midia_path) || (menuDe.duracao_ms ?? 0) <= MEME_VIDEO_MAX_SEGUNDOS * 1000 + 500))) && !!menuDe.midia_path && (
                   <ItemMenu icone="happy-outline" texto={t('memes.salvarComoMeme')} cor={C.text} onPress={() => salvarComoMeme(menuDe)} />
                 )}
                 <ItemMenu
@@ -1807,6 +1815,33 @@ async function abrirMidia(caminho: string, erroTexto: string, bucket: string) {
 function iniciaisDe(nome: string) {
   const p = (nome ?? '').trim().split(/\s+/).filter(Boolean);
   return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '🎬';
+}
+
+// GIF em vídeo na conversa (18/12/2026): toca sozinho, mudo, em repetição.
+function GifDaMensagem({ caminho, largura, altura, onLongPress }: {
+  caminho: string; largura: number | null; altura: number | null; onLongPress: () => void;
+}) {
+  const { bucket, cor } = useContext(ChatCtx);
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    urlDaMidia(caminho, bucket).then(u => { if (vivo) setUrl(u); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [caminho, bucket]);
+  const W = 200;
+  const proporcao = largura && altura ? altura / largura : 1;
+  const H = Math.max(110, Math.min(260, Math.round(W * proporcao)));
+  return (
+    <Pressable onLongPress={onLongPress} delayLongPress={300}>
+      {url ? (
+        <GifDeVideo url={url} largura={W} altura={H} selo />
+      ) : (
+        <View style={{ width: W, height: H, borderRadius: 12, backgroundColor: cor, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator color="#fff" />
+        </View>
+      )}
+    </Pressable>
+  );
 }
 
 function VideoDaMensagem({

@@ -2398,6 +2398,8 @@
     "comoAndroid": "Touchez « Importer des autocollants », ouvrez le menu ☰ du sélecteur, choisissez le stockage du téléphone puis Android › media › com.whatsapp › WhatsApp › Media › WhatsApp Stickers. Sélectionnez-en plusieurs et confirmez.",
     "comoIphone": "WhatsApp sur iPhone ne permet pas d’exporter les autocollants. Pour les mèmes et GIFs enregistrés dans Photos, touchez + et sélectionnez-en plusieurs. Les images du app Fichiers passent par « Importer des autocollants ».",
     "guardarGifTitulo": "Garder ce GIF dans les vôtres ?",
+    "grande": "Ce GIF dépasse 5 Mo. Choisissez-en un plus petit.",
+    "videoLongo": "Les GIFs peuvent durer jusqu’à {{s}} secondes. Les vidéos plus longues ont été ignorées.",
     "guardar": "Garder"
   },
   "shorts": {

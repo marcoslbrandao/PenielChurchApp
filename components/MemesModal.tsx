@@ -18,7 +18,8 @@ import { useTranslation } from 'react-i18next';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/theme';
-import { listarMemes, salvarMeme, apagarMeme, type Meme } from '../lib/memes';
+import { listarMemes, salvarMeme, apagarMeme, ehMemeVideo, MEME_VIDEO_MAX_SEGUNDOS, type Meme } from '../lib/memes';
+import GifDeVideo from './GifDeVideo';
 import { buscarGifs, gifParaEnviar, type Gif } from '../lib/gifs';
 import { binarioTemSeletorDeArquivos } from '../lib/chatGeral';
 
@@ -86,14 +87,15 @@ export default function MemesModal({ visivel, onFechar, onEscolher, onEscolherGi
       ok++;
     }
     setSalvando(false);
-    if (erro) Alert.alert(t('memes.titulo'), erro === 'limite' ? t('memes.limite') : erro);
+    if (erro) Alert.alert(t('memes.titulo'), erro === 'limite' ? t('memes.limite') : erro === 'grande' ? t('memes.grande') : erro);
     else if (itens.length > 1) Alert.alert(t('memes.titulo'), t('memes.importados', { n: ok }));
     carregar();
   };
 
   const adicionar = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
+      // Vídeos também (18/12/2026): os GIFs do WhatsApp são .mp4 curtos.
+      mediaTypes: ['images', 'videos'],
       // quality 1 + "current": o iPhone entrega o GIF animado como está, em
       // vez de convertê-lo para uma foto parada.
       quality: 1,
@@ -102,7 +104,13 @@ export default function MemesModal({ visivel, onFechar, onEscolher, onEscolherGi
       selectionLimit: 30,
     });
     if (r.canceled || !r.assets?.length) return;
-    await guardarVarios(r.assets.map(a => ({ uri: a.uri, mimeType: a.mimeType, width: a.width, height: a.height })));
+    const longos = r.assets.filter(a => a.type === 'video' && (a.duration ?? 0) > MEME_VIDEO_MAX_SEGUNDOS * 1000 + 500);
+    const bons = r.assets.filter(a => !longos.includes(a));
+    if (longos.length) Alert.alert(t('memes.titulo'), t('memes.videoLongo', { s: MEME_VIDEO_MAX_SEGUNDOS }));
+    if (!bons.length) return;
+    await guardarVarios(bons.map(a => ({
+      uri: a.uri, mimeType: a.mimeType ?? (a.type === 'video' ? 'video/mp4' : null), width: a.width, height: a.height,
+    })));
   };
 
   // Vários arquivos de uma vez (figurinhas .webp do WhatsApp no Android, ou
@@ -111,7 +119,7 @@ export default function MemesModal({ visivel, onFechar, onEscolher, onEscolherGi
     try {
       // eslint-disable-next-line @typescript-eslint/no-var-requires
       const DocumentPicker = require('expo-document-picker') as typeof import('expo-document-picker');
-      const r = await DocumentPicker.getDocumentAsync({ type: ['image/*'], multiple: true, copyToCacheDirectory: true });
+      const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'video/mp4', 'video/quicktime'], multiple: true, copyToCacheDirectory: true });
       if (r.canceled || !r.assets?.length) return;
       await guardarVarios(r.assets.slice(0, 60).map(a => ({ uri: a.uri, mimeType: a.mimeType ?? null })));
     } catch (e: any) {
@@ -225,8 +233,12 @@ export default function MemesModal({ visivel, onFechar, onEscolher, onEscolherGi
                   ) : (
                     <TouchableOpacity onPress={() => onEscolher(m)} onLongPress={() => apagar(m)} delayLongPress={350}
                       style={[st.celula, { width: lado, height: lado, backgroundColor: C.surfaceAlt }]}>
-                      <Image source={{ uri: m.url }} style={{ width: lado, height: lado, borderRadius: 12 }}
-                        resizeMode={/\.(webp|png)$/i.test(m.path) ? 'contain' : 'cover'} />
+                      {ehMemeVideo(m.path) && m.url ? (
+                        <GifDeVideo url={m.url} largura={lado} altura={lado} selo />
+                      ) : (
+                        <Image source={{ uri: m.url }} style={{ width: lado, height: lado, borderRadius: 12 }}
+                          resizeMode={/\.(webp|png)$/i.test(m.path) ? 'contain' : 'cover'} />
+                      )}
                     </TouchableOpacity>
                   )}
                 />

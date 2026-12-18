@@ -2398,6 +2398,8 @@
     "comoAndroid": "Toca \"Importar stickers\", abre el menú ☰ del selector, elige el almacenamiento del teléfono y ve a Android › media › com.whatsapp › WhatsApp › Media › WhatsApp Stickers. Marca varios a la vez y confirma.",
     "comoIphone": "WhatsApp en iPhone no permite exportar stickers. Para memes y GIFs guardados en Fotos, toca + y marca varios a la vez. Las imágenes guardadas en la app Archivos entran por \"Importar stickers\".",
     "guardarGifTitulo": "¿Guardar este GIF en los tuyos?",
+    "grande": "Este GIF pasa de 5 MB. Elige uno más pequeño.",
+    "videoLongo": "Los GIFs pueden durar hasta {{s}} segundos. Los videos más largos quedaron fuera.",
     "guardar": "Guardar"
   },
   "shorts": {

@@ -2431,7 +2431,7 @@
     "titulo": "Memes",
     "aba_meus": "Meus",
     "aba_igreja": "Da igreja",
-    "vazioMeus": "Toque em + para guardar memes e GIFs da galeria, em \"Importar figurinhas\", ou segure uma foto no chat › Salvar como meme.",
+    "vazioMeus": "Toque em + para guardar memes e GIFs da galeria (os do WhatsApp também), em \"Importar figurinhas\", ou segure uma foto ou GIF no chat › Salvar como meme.",
     "vazioIgreja": "O pacote da igreja ainda está vazio.",
     "dica": "Toque para enviar · segure para apagar",
     "apagarTitulo": "Apagar este meme?",
@@ -2451,6 +2451,8 @@
     "comoAndroid": "Toque em \"Importar figurinhas\", abra o menu ☰ do seletor, escolha o armazenamento do celular e vá em Android › media › com.whatsapp › WhatsApp › Media › WhatsApp Stickers. Marque várias de uma vez e confirme.",
     "comoIphone": "O WhatsApp do iPhone não deixa exportar figurinhas. Para memes e GIFs que você tem salvos em Fotos, toque em + e marque vários de uma vez. Imagens salvas no app Arquivos entram por \"Importar figurinhas\".",
     "guardarGifTitulo": "Guardar este GIF nos seus?",
+    "grande": "Esse GIF passa de 5 MB. Escolha um menor.",
+    "videoLongo": "Os GIFs podem ter até {{s}} segundos. Os vídeos mais longos ficaram de fora.",
     "guardar": "Guardar"
   },
   "shorts": {

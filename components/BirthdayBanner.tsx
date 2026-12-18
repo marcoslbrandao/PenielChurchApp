@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  View, Text, StyleSheet, TouchableOpacity,
+  View, Text, StyleSheet, TouchableOpacity, Image,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BirthdayMember } from '../lib/useBirthdays';
@@ -68,9 +68,13 @@ export default function BirthdayBanner({ birthdays, mensagem, onFelicitar }: Bir
         >
           {/* Avatar */}
           <View style={s.avatar}>
-            <Text style={s.avatarText}>
-              {member.nome[0]}{member.sobrenome?.[0] ?? ''}
-            </Text>
+            {member.avatar_url ? (
+              <Image source={{ uri: member.avatar_url }} style={s.avatarFoto} />
+            ) : (
+              <Text style={s.avatarText}>
+                {member.nome[0]}{member.sobrenome?.[0] ?? ''}
+              </Text>
+            )}
           </View>
 
           {/* Info */}
@@ -139,7 +143,9 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(245,200,66,0.2)',
     borderWidth: 1, borderColor: 'rgba(245,200,66,0.4)',
     alignItems: 'center', justifyContent: 'center',
+    overflow: 'hidden',
   },
+  avatarFoto: { width: 40, height: 40, borderRadius: 20 },
   avatarText: { fontSize: 15, fontWeight: '800', color: '#F5C842' },
   memberName: { fontSize: 14, fontWeight: '700', color: '#fff' },
   memberAge: { fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 2 },

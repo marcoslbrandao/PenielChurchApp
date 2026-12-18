@@ -8,6 +8,8 @@ export type BirthdayMember = {
   data_nascimento: string;
   telefone: string;
   idade: number;
+  /** Foto do perfil do app (profiles.avatar_url), se a ficha tiver conta. */
+  avatar_url?: string | null;
 };
 
 export function useBirthdays() {
@@ -22,7 +24,7 @@ export function useBirthdays() {
 
     const { data, error } = await supabase
       .from('members')
-      .select('id, nome, sobrenome, data_nascimento, telefone')
+      .select('id, nome, sobrenome, data_nascimento, telefone, profile_id')
       .not('data_nascimento', 'is', null);
 
     if (error || !data) { setLoading(false); return; }
@@ -41,6 +43,16 @@ export function useBirthdays() {
     const todays = withAge.filter(m => m._month === todayMonth && m._day === todayDay);
     // Aniversários do mês
     const months = withAge.filter(m => m._month === todayMonth).sort((a, b) => Number(a._day) - Number(b._day));
+
+    // Foto do perfil (18/12/2026): o banner mostrava só as iniciais.
+    // Busca só a dos aniversariantes de hoje; sem foto, ficam as iniciais.
+    const idsPerfil = todays.map((m: any) => m.profile_id).filter(Boolean);
+    if (idsPerfil.length) {
+      const { data: perfis } = await supabase.from('profiles').select('id, avatar_url').in('id', idsPerfil);
+      const fotos: Record<string, string> = {};
+      (perfis ?? []).forEach((p: any) => { if (p.avatar_url) fotos[p.id] = p.avatar_url; });
+      todays.forEach((m: any) => { m.avatar_url = m.profile_id ? fotos[m.profile_id] ?? null : null; });
+    }
 
     setTodayBirthdays(todays as BirthdayMember[]);
     setMonthBirthdays(months as BirthdayMember[]);

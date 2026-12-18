@@ -1261,7 +1261,15 @@ export default function ChatGeralModal({
           {!buscando && (
             <TouchableOpacity onPress={() => { if (mudo) escolherSilencio(false); else setSilenciarAberto(true); }} hitSlop={10} style={cs.headerBtn}
               accessibilityLabel={mudo ? t('chatGeral.voltarAvisar') : t('chatGeral.silenciarConversa')}>
-              <Ionicons name={mudo ? 'notifications-off' : 'notifications-outline'} size={21} color="rgba(255,255,255,0.9)" />
+              {/* Silenciado (18/12/2026): sininho em círculo laranja, para a pessoa
+                  lembrar que está sem notificações. Igual em todos os chats. */}
+              {mudo ? (
+                <View style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: '#FF8A00', alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="notifications-off" size={18} color="#fff" />
+                </View>
+              ) : (
+                <Ionicons name="notifications-outline" size={21} color="rgba(255,255,255,0.9)" />
+              )}
             </TouchableOpacity>
           )}
           {/* ⋮ (03/12/2026): mídia, links e docs; favoritas; dados do grupo; sobre. */}
@@ -1492,6 +1500,7 @@ export default function ChatGeralModal({
         <AnexarFolha visivel={anexarAberto} opcoes={opcoesAnexo} C={C} onFechar={() => setAnexarAberto(false)} />
         <AnexarFolha
           visivel={silenciarAberto}
+          titulo={t('chatGeral.silenciarPor')}
           C={C}
           onFechar={() => setSilenciarAberto(false)}
           opcoes={[

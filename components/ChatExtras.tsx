@@ -325,14 +325,19 @@ export function EncaminharModal({ visivel, userId, cor, C, onFechar, onEscolher 
 // ── Folha do "+" ────────────────────────────────────────────────────────────
 export type OpcaoAnexo = { id: string; icone: string; cor: string; texto: string; onPress: () => void };
 
-export function AnexarFolha({ visivel, opcoes, C, onFechar }: {
+export function AnexarFolha({ visivel, opcoes, C, onFechar, titulo }: {
   visivel: boolean; opcoes: OpcaoAnexo[]; C: Cores; onFechar: () => void;
+  /** Linha de título em cima dos ícones (ex.: "Silenciar notificações por"). */
+  titulo?: string;
 }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visivel} transparent animationType="fade" onRequestClose={onFechar}>
       <Pressable style={st.fundoBaixo} onPress={onFechar}>
         <Pressable style={[st.folha, st.grade, { backgroundColor: C.sheetBg, paddingBottom: insets.bottom + 18 }]} onPress={() => {}}>
+          {!!titulo && (
+            <Text style={{ width: '100%', color: C.text, fontSize: 16, fontWeight: '800', textAlign: 'center', marginBottom: 14 }}>{titulo}</Text>
+          )}
           {opcoes.map(o => (
             <TouchableOpacity key={o.id} style={st.itemGrade} onPress={() => { onFechar(); setTimeout(o.onPress, 350); }}>
               <View style={[st.bolaGrade, { backgroundColor: o.cor }]}>

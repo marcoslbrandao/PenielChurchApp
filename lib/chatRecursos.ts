@@ -105,6 +105,9 @@ export function mencoesNoTexto(texto: string, escolhidas: Map<string, string>): 
 
 // ── Silenciar ───────────────────────────────────────────────────────────────
 // O Chat da Igreja usa a chave que já existe no Perfil (profiles.push_chat_igreja).
+// Desde 18/12/2026 ele respeita o tempo como os outros chats: 8 h e 1 semana
+// desligam a chave do Perfil e guardam o "até" em chat_mudos (chave 'geral');
+// o servidor religa sozinho quando vence (reativar_chat_igreja_vencido).
 export async function estaSilenciado(chave: string, userId: string): Promise<boolean> {
   if (chave === 'geral') {
     const { data } = await supabase.from('profiles').select('push_chat_igreja').eq('id', userId).maybeSingle();
@@ -120,7 +123,15 @@ export async function estaSilenciado(chave: string, userId: string): Promise<boo
 export async function silenciar(chave: string, userId: string, horas: number | null | false): Promise<boolean> {
   if (chave === 'geral') {
     const { error } = await supabase.from('profiles').update({ push_chat_igreja: horas === false }).eq('id', userId);
-    return !error;
+    if (error) return false;
+    if (horas === false || horas == null) {
+      // Voltar a avisar ou "Sempre": sem prazo para religar.
+      await supabase.from('chat_mudos').delete().eq('user_id', userId).eq('chave', 'geral');
+    } else {
+      const ate = new Date(Date.now() + horas * 3600 * 1000).toISOString();
+      await supabase.from('chat_mudos').upsert({ user_id: userId, chave: 'geral', ate }, { onConflict: 'user_id,chave' });
+    }
+    return true;
   }
   if (horas === false) {
     const { error } = await supabase.from('chat_mudos').delete().eq('user_id', userId).eq('chave', chave);

@@ -1106,6 +1106,9 @@ export default function ProfileScreen() {
   const alternarChatIgreja = async (ativo: boolean) => {
     setChatIgrejaPush(ativo);
     const { error } = await supabase.from('profiles').update({ push_chat_igreja: ativo }).eq('id', user?.id);
+    // Escolha feita no Perfil vale sem prazo: apaga um "8 h / 1 semana"
+    // pendente do sininho, para o servidor não religar por conta própria.
+    if (!error && user?.id) supabase.from('chat_mudos').delete().eq('user_id', user.id).eq('chave', 'geral').then(() => {});
     if (error) {
       setChatIgrejaPush(!ativo);
       Alert.alert(t('common.erro'), t('perfil.notificacoesFalha'));

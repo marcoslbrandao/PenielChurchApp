@@ -84,7 +84,6 @@
           "isAndroidBackgroundLocationEnabled": false
         }
       ],
-      "react-native-maps",
       [
         "expo-screen-orientation",
         {

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
-  View, Text, StyleSheet, TouchableOpacity, Linking, Animated,
+  View, Text, StyleSheet, TouchableOpacity,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BirthdayMember } from '../lib/useBirthdays';
@@ -10,11 +10,15 @@ interface BirthdayBannerProps {
   birthdays: BirthdayMember[];
   /** Mensagem da igreja (Admin › Textos › Aniversário de membro). */
   mensagem?: string | null;
+  /** Felicitar no Chat da Igreja (18/12/2026: saiu o WhatsApp — a igreja
+   *  toda está no chat do app). Sem esta função (ex.: visitante, que não
+   *  entra no Chat da Igreja), o botão não aparece. */
+  onFelicitar?: (member: BirthdayMember) => void;
 }
 
 const CHAVE_FECHADO = 'aniversario_banner_fechado_em';
 
-export default function BirthdayBanner({ birthdays, mensagem }: BirthdayBannerProps) {
+export default function BirthdayBanner({ birthdays, mensagem, onFelicitar }: BirthdayBannerProps) {
   // Fechado no X = fica fechado o resto do dia, mesmo fechando e abrindo o
   // app (antes era só estado de tela e o banner voltava a cada abertura).
   // Guarda a data de hoje no aparelho; no dia seguinte volta a aparecer.
@@ -33,25 +37,6 @@ export default function BirthdayBanner({ birthdays, mensagem }: BirthdayBannerPr
   };
 
   if (dismissed || birthdays.length === 0) return null;
-
-  // O código antigo prefixava 55 (Brasil) em todo telefone: um número
-  // britânico como 07540880456 virava 5507540880456 e o link do WhatsApp
-  // simplesmente não abria — e o .catch vazio abaixo engolia o erro, então
-  // o botão "Felicitar" parecia quebrado para quase toda a congregação.
-  // Agora: número já em formato internacional é respeitado; número local
-  // britânico (começa com 0) recebe o 44 no lugar do 0.
-  const openWhatsApp = (phone: string, name: string) => {
-    const digits = phone.replace(/\D/g, '');
-    const number = phone.trim().startsWith('+')
-      ? digits
-      : digits.startsWith('44') ? digits
-      : digits.startsWith('0') ? `44${digits.slice(1)}`
-      : digits;
-    const msg = encodeURIComponent(
-      `🎂 Feliz aniversário, ${name}! Que Deus abençoe mais um ano da sua vida! 🙏✨`
-    );
-    Linking.openURL(`https://wa.me/${number}?text=${msg}`).catch(() => {});
-  };
 
   return (
     <View style={s.container}>
@@ -95,13 +80,13 @@ export default function BirthdayBanner({ birthdays, mensagem }: BirthdayBannerPr
             <Text style={s.memberAge}>🎉 Aniversário hoje!</Text>
           </View>
 
-          {/* WhatsApp */}
-          {!!member.telefone && (
+          {/* Felicitar → Chat da Igreja, com a mensagem já escrita */}
+          {!!onFelicitar && (
             <TouchableOpacity
               style={s.waBtn}
-              onPress={() => openWhatsApp(member.telefone, member.nome)}
+              onPress={() => onFelicitar(member)}
             >
-              <Ionicons name="logo-whatsapp" size={16} color="#fff" />
+              <Ionicons name="chatbubbles" size={16} color="#fff" />
               <Text style={s.waBtnText}>Felicitar</Text>
             </TouchableOpacity>
           )}

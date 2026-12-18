@@ -6,23 +6,35 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabase';
 import { buscarResumo, quandoCurto, type ResumoChat } from '../lib/chatGeral';
 import ChatGeralModal from './ChatGeralModal';
+import type { Compartilhado } from '../lib/chatGeral';
 
 // Card do Chat da Igreja na Home: última mensagem, hora e contador de não
 // lidas. Só é montado para MEMBROS (a Home decide); mesmo que fosse montado
 // para um visitante, a RLS devolveria vazio.
 export default function ChatGeralCard({
-  userId, ehAdmin, cores, abrirAgora,
+  userId, ehAdmin, cores, abrirAgora, textoPronto,
 }: {
   userId: string;
   ehAdmin: boolean;
   cores: { cardBg: string; cardBorder: string; textPrimary: string; textMuted: string };
   abrirAgora?: number;
+  /** Abre o chat com este texto no campo de digitar (ex.: Felicitar do
+   *  aniversário). `chave` muda a cada toque para reabrir mesmo se repetir. */
+  textoPronto?: { texto: string; chave: number } | null;
 }) {
   const { t } = useTranslation();
   const [resumo, setResumo] = useState<ResumoChat | null>(null);
   const [aberto, setAberto] = useState(false);
   // Veio do toque no push do Chat da Igreja: abre a janela sozinho.
   useEffect(() => { if (abrirAgora) setAberto(true); }, [abrirAgora]);
+  // Texto pronto (Felicitar): vai para o campo de digitar e a pessoa só
+  // toca em Enviar — ou ajusta antes. Usado uma vez e limpo.
+  const [pronto, setPronto] = useState<Compartilhado | null>(null);
+  useEffect(() => {
+    if (!textoPronto) return;
+    setPronto({ texto: textoPronto.texto });
+    setAberto(true);
+  }, [textoPronto?.chave]);
 
   const atualizar = useCallback(() => { buscarResumo().then(r => { if (r) setResumo(r); }); }, []);
 
@@ -86,6 +98,8 @@ export default function ChatGeralCard({
         visible={aberto}
         userId={userId}
         ehAdmin={ehAdmin}
+        compartilhado={pronto}
+        onCompartilhadoUsado={() => setPronto(null)}
         onClose={() => { setAberto(false); atualizar(); }}
       />
     </>

@@ -969,6 +969,16 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
     setAbrirChatIgreja(pedido);
   }, [route?.params?.abrirChatIgreja]);
 
+  // Felicitar do banner de aniversário: abre o Chat da Igreja com a
+  // mensagem de parabéns já no campo de digitar (antes ia para o WhatsApp).
+  const [textoChatIgreja, setTextoChatIgreja] = useState<{ texto: string; chave: number } | null>(null);
+  const felicitarNoChat = (member: { nome: string }) => {
+    setTextoChatIgreja({
+      texto: `🎂 Feliz aniversário, ${member.nome}! Que Deus abençoe mais um ano da sua vida! 🙏✨`,
+      chave: Date.now(),
+    });
+  };
+
   // dispensarAviso salva no Supabase (por conta, permanente entre
   // reinstalações) quando a pessoa está logada, além de local — ver
   // lib/notificacoesLidas.ts.
@@ -1158,7 +1168,11 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
 
         {/* ── Banner aniversário ───────────────────────────────────────────── */}
         {isLoggedIn && todayBirthdays.length > 0 && (
-          <BirthdayBanner birthdays={todayBirthdays} mensagem={mensagemIgreja} />
+          <BirthdayBanner
+            birthdays={todayBirthdays}
+            mensagem={mensagemIgreja}
+            onFelicitar={ehMembro && !!user?.id ? felicitarNoChat : undefined}
+          />
         )}
 
         {/* ── Parabéns do visitante (só ele vê, no dia dele) ──────────────── */}
@@ -1175,7 +1189,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
 
         {/* ── Chat da Igreja (só membros) ──────────────────────────────────── */}
         {isLoggedIn && ehMembro && !!user?.id && (
-          <ChatGeralCard userId={user.id} ehAdmin={ehAdmin} cores={C} abrirAgora={abrirChatIgreja} />
+          <ChatGeralCard userId={user.id} ehAdmin={ehAdmin} cores={C} abrirAgora={abrirChatIgreja} textoPronto={textoChatIgreja} />
         )}
 
         {/* ── Evento em destaque (marcado no Admin, some quando desmarcado) ─

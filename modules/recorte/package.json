@@ -1,0 +1,9 @@
+{
+  "name": "recorte",
+  "version": "1.0.0",
+  "description": "Recorte automatico de pessoa/objeto para figurinhas do Peniel Church App",
+  "license": "UNLICENSED",
+  "author": "Peniel Church",
+  "homepage": "https://penielchurch.org.uk",
+  "main": "index.ts"
+}

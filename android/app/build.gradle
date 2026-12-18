@@ -92,10 +92,13 @@ android {
     namespace 'org.uk.penielchurch.app'
     defaultConfig {
         applicationId 'org.uk.penielchurch.app'
+        // Mapa do Google no Android (1.8.0): chave vem da variavel de ambiente
+        // GOOGLE_MAPS_API_KEY do EAS (ambiente production), fora do git.
+        manifestPlaceholders += [googleMapsApiKey: (System.getenv('GOOGLE_MAPS_API_KEY') ?: '')]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.7.1"
+        versionName "1.8.0"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }

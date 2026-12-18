@@ -45,6 +45,7 @@ import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import { useAuth } from '../lib/useAuth';
 import GrupoChatModal from '../components/GrupoChatModal';
+import { KidsSalaModal, CartaoMeusNaSala } from '../components/KidsSala';
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 
@@ -339,6 +340,8 @@ export default function PenielKidsScreen() {
   const { user } = useAuth();
   const [podeVerChat, setPodeVerChat] = useState(false);
   const [chatAberto, setChatAberto] = useState(false);
+  // Check-in da salinha (18/12/2026): equipe do grupo infantil.
+  const [salaAberta, setSalaAberta] = useState(false);
 
   // ── Quem sou eu, e quem são meus filhos ───────────────────────────────────
   const carregarCriancas = useCallback(async () => {
@@ -410,6 +413,15 @@ export default function PenielKidsScreen() {
         <View style={{ flexDirection: 'row' }}>
           {podeVerChat && !!user && (
             <TouchableOpacity
+              onPress={() => setSalaAberta(true)}
+              style={s.headerBtn}
+              accessibilityLabel={t('kidsSala.titulo')}
+            >
+              <Ionicons name="people-outline" size={22} color={C.accent} />
+            </TouchableOpacity>
+          )}
+          {podeVerChat && !!user && (
+            <TouchableOpacity
               onPress={() => setChatAberto(true)}
               style={s.headerBtn}
               accessibilityLabel={t('grupos.chat')}
@@ -446,6 +458,9 @@ export default function PenielKidsScreen() {
             <RefreshControl refreshing={atualizando} onRefresh={atualizar} tintColor={C.accent} />
           }
         >
+          {/* Na salinha agora: código de retirada e "Estou indo" (18/12/2026) */}
+          <CartaoMeusNaSala C={C} />
+
           {/* Escolha da criança — só com dois ou mais filhos */}
           {criancas.length > 1 && (
             <ScrollView
@@ -627,6 +642,7 @@ export default function PenielKidsScreen() {
           onClose={() => setChatAberto(false)}
         />
       )}
+      <KidsSalaModal visivel={salaAberta} C={C} onFechar={() => setSalaAberta(false)} />
     </SafeAreaView>
   );
 }

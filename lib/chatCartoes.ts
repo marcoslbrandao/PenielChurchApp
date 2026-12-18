@@ -20,13 +20,15 @@ import { erroDaConversa } from './conversas';
 import { TEXTO_CHAT_MAX } from './chatAnexos';
 import type { TFunction } from 'i18next';
 
-export type TipoCartao = 'oracao' | 'evento' | 'versiculo' | 'contato';
+export type TipoCartao = 'oracao' | 'evento' | 'versiculo' | 'contato' | 'localizacao';
 export type RespostaCartao = 'orando' | 'vou' | 'talvez' | 'nao';
 
 export type DadosOracao = { pedido: string };
 export type DadosEvento = { titulo: string; data?: string; hora?: string; local?: string; agenda_id?: string; imagem?: string; grupo_evento_id?: string };
 export type DadosVersiculo = { ref: string; texto: string; versao?: string; livro?: string; capitulo?: number; versiculo?: number };
 export type DadosContato = { user_id: string; nome: string };
+/** Localização (1.8.0): ponto fixo ou ao vivo até `ate`. */
+export type DadosLocalizacao = { lat: number; lng: number; ao_vivo?: boolean; ate?: string; endereco?: string };
 
 export type Cartao = {
   id: string;
@@ -45,6 +47,7 @@ export function textoDoCartao(tipo: TipoCartao, dados: any): string {
     case 'evento': return `📅 ${dados.titulo}${dados.data ? ` · ${dataCurta(dados.data)}` : ''}${dados.hora ? ` · ${dados.hora}` : ''}`;
     case 'versiculo': return `📖 ${dados.texto} (${dados.ref})`;
     case 'contato': return `👤 ${dados.nome}`;
+    case 'localizacao': return dados.ao_vivo ? '📍 Localização ao vivo' : `📍 Localização${dados.endereco ? `: ${dados.endereco}` : ''}`;
   }
 }
 

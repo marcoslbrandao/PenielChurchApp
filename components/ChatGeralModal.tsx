@@ -54,8 +54,14 @@ import { encaminhar } from '../lib/encaminhar';
 import { pararAudioDoChat } from '../lib/audioDoChat';
 import { useDigitando, useEstaOnline } from '../lib/presenca';
 import GifDeVideo, { ehGifDeVideo } from './GifDeVideo';
+import { requireOptionalNativeModule as moduloNativo } from 'expo-modules-core';
+// Câmera estilo WhatsApp (18/12/2026): só onde o binário tem o expo-camera.
+const CameraDoChat: React.ComponentType<any> | null = moduloNativo('ExpoCamera') ? require('./CameraDoChat').default : null;
 import { ArrastarParaResponder, EnqueteCartao, CriarEnqueteModal, EncaminharModal, AnexarFolha, type OpcaoAnexo } from './ChatExtras';
 import { CartaoNaBolha, CriarOracaoModal, CriarEventoModal, EscolherContatoModal, MidiaDoChatModal, FavoritasModal } from './ChatCartoes';
+import { EscolherLocalizacaoModal, MapaDoChatModal, type EscolhaLocalizacao } from './LocalizacaoModais';
+import { AgendarMensagemModal, AgendadasModal, TranscreverAudio, agendarMensagem, minhasAgendadas, quandoTexto } from './ChatAgendaETranscricao';
+import { localizacaoDisponivel, comecarAoVivo, estouCompartilhando, pararAoVivo, horaCurta as horaAte } from '../lib/localizacao';
 import {
   criarCartao, textoDoCartao, idsFavoritos, favoritar, desfavoritar, idsOcultos, ocultarParaMim,
   enviarImagemDoEvento, criarEventoDoGrupoPeloChat,
@@ -234,6 +240,16 @@ export default function ChatGeralModal({
   const [oracaoAberta, setOracaoAberta] = useState(false);
   const [eventoAberto, setEventoAberto] = useState(false);
   const [contatoAberto, setContatoAberto] = useState(false);
+  const [cameraAberta, setCameraAberta] = useState(false);
+  // Mensagem agendada (18/12/2026): segurar o botão de enviar.
+  const [agendarAberto, setAgendarAberto] = useState(false);
+  const [agendadasAberto, setAgendadasAberto] = useState(false);
+  const [nAgendadas, setNAgendadas] = useState(0);
+  // Localização (1.8.0): escolher, mapa do chat e "você está compartilhando".
+  const temLocalizacao = localizacaoDisponivel();
+  const [localAberto, setLocalAberto] = useState(false);
+  const [mapaAberto, setMapaAberto] = useState<{ ponto?: { lat: number; lng: number; nome: string } | null } | null>(null);
+  const [meuAoVivo, setMeuAoVivo] = useState<string | null>(null); // até quando
   const [midiaAberta, setMidiaAberta] = useState(false);
   const [favoritasAberta, setFavoritasAberta] = useState(false);
   const [maisAberto, setMaisAberto] = useState(false);
@@ -547,6 +563,22 @@ export default function ChatGeralModal({
     }
   };
 
+  const contarAgendadas = useCallback(() => { minhasAgendadas(chave).then(l => setNAgendadas(l.length)).catch(() => {}); }, [chave]);
+  useEffect(() => { if (visible) contarAgendadas(); }, [visible, contarAgendadas]);
+  const agendarTexto = async (quando: Date): Promise<boolean> => {
+    const tx = texto.trim();
+    if (!tx || barrarSeOfensivo(tx, t)) return false;
+    const mencoes = mencoesNoTexto(tx, mencionados.current);
+    const linha = paraLinha(fonte, { tipo: 'texto', texto: tx, mencoes: mencoes.length ? mencoes : null }, userId, autorNome);
+    const erro = await agendarMensagem(chave, fonte.tabela, linha, tx, quando);
+    if (erro) { Alert.alert(t('agendar.titulo'), t('agendar.erro')); return false; }
+    mencionados.current.clear();
+    setTexto('');
+    contarAgendadas();
+    Alert.alert(t('agendar.titulo'), t('agendar.ok', { quando: quandoTexto(quando.toISOString()) }));
+    return true;
+  };
+
   const enviarImagem = async (asset: MidiaLocal): Promise<boolean> => {
     setEnviando(true);
     let caminho: string | null = null;
@@ -752,6 +784,8 @@ export default function ChatGeralModal({
   // O Alert do Android mostra no máximo 3 botões; por isso a câmera abre
   // uma segunda pergunta (Foto / Vídeo) em vez de somar opções na primeira.
   const escolherCamera = () => {
+    // Estilo WhatsApp: toque = foto, segure = vídeo (18/12/2026).
+    if (CameraDoChat) { setCameraAberta(true); return; }
     Alert.alert(t('chatGeral.cameraTitulo'), undefined, [
       { text: t('chatGeral.camera'), onPress: () => usarCamera('foto') },
       { text: t('chatGeral.gravarVideo'), onPress: () => usarCamera('video') },
@@ -776,6 +810,7 @@ export default function ChatGeralModal({
     { id: 'oracao', icone: 'heart', cor: '#E0A800', texto: t('cartoes.pedidoDeOracao'), onPress: () => setOracaoAberta(true) },
     { id: 'evento', icone: 'calendar', cor: '#E8590C', texto: t('cartoes.evento'), onPress: () => setEventoAberto(true) },
     { id: 'contato', icone: 'person', cor: '#0E9CE5', texto: t('cartoes.contato'), onPress: () => setContatoAberto(true) },
+    ...(temLocalizacao ? [{ id: 'localizacao', icone: 'location', cor: '#00A884', texto: t('localizacao.titulo'), onPress: () => setLocalAberto(true) }] : []),
   ];
 
   const enviarGravacao = async (uri: string, duracaoMs: number) => {
@@ -941,6 +976,30 @@ export default function ChatGeralModal({
     }
   };
   const enviarOracao = (pedido: string) => enviarCartao('oracao', { pedido }, pedido);
+  // Localização: ponto fixo vira cartão; ao vivo cria o cartão e liga o GPS.
+  const enviarLocalizacao = async (e: EscolhaLocalizacao): Promise<boolean> => {
+    if (e.tipo === 'fixa') return enviarCartao('localizacao', { lat: e.lat, lng: e.lng, endereco: e.endereco }, '');
+    try {
+      const ate = new Date(Date.now() + e.minutos * 60 * 1000).toISOString();
+      const id = await criarCartao(chave, 'localizacao', { lat: e.lat, lng: e.lng, ao_vivo: true, ate });
+      await inserir({ tipo: 'texto', texto: textoDoCartao('localizacao', { ao_vivo: true }), cartao_id: id });
+      await comecarAoVivo(chave, e.minutos, id, { lat: e.lat, lng: e.lng, precisao: e.precisao },
+        { titulo: t('localizacao.notifTitulo'), corpo: t('localizacao.notifCorpo', { chat: fonte.titulo }) });
+      setMeuAoVivo(ate);
+      return true;
+    } catch (err: any) {
+      Alert.alert(t('chatGeral.erroEnviar'), erroDaConversa(t, err?.message) ?? err?.message ?? t('chatGeral.erroEnviarTexto'));
+      return false;
+    }
+  };
+  useEffect(() => {
+    if (!visible || !temLocalizacao) return;
+    estouCompartilhando(chave).then(a => setMeuAoVivo(a?.ate ?? null));
+  }, [visible, chave, temLocalizacao]);
+  const pararMeuAoVivo = () => Alert.alert(t('localizacao.pararTitulo'), undefined, [
+    { text: t('common.cancelar'), style: 'cancel' },
+    { text: t('localizacao.parar'), style: 'destructive', onPress: async () => { await pararAoVivo(chave); setMeuAoVivo(null); } },
+  ]);
   // Evento com imagem (10/12/2026). No chat de um grupo, o líder pode criar
   // o evento já na aba do grupo + Agenda da igreja; o cartão vem junto.
   const enviarEvento = async (d: DadosEvento, extra?: ExtraEvento): Promise<boolean> => {
@@ -1085,6 +1144,7 @@ export default function ChatGeralModal({
                 onLongPress={() => setMenuDe(m)}
               />
             ) : m.tipo === 'audio' && m.midia_path ? (
+              <View>
               <AudioMensagem
                 caminho={m.midia_path}
                 duracaoMs={m.duracao_ms}
@@ -1097,6 +1157,8 @@ export default function ChatGeralModal({
                 onLongPress={() => setMenuDe(m)}
                 obterUrl={obterUrl}
               />
+              <TranscreverAudio tabela={fonte.tabela} mensagemId={m.id} cor={minha ? MB.progresso : COR} corTexto={corTexto} corSuave={minha ? MB.suave : C.textMuted} />
+              </View>
             ) : m.tipo === 'video' && m.midia_path && ehGifDeVideo(m.midia_path) ? (
               <GifDaMensagem caminho={m.midia_path} largura={m.midia_largura} altura={m.midia_altura} onLongPress={() => setMenuDe(m)} />
             ) : m.tipo === 'video' && m.midia_path ? (
@@ -1127,6 +1189,7 @@ export default function ChatGeralModal({
                   onLongPress={() => setMenuDe(m)}
                   obterUrl={obterUrl}
                 />
+                <TranscreverAudio tabela={fonte.tabela} mensagemId={m.id} cor={minha ? MB.progresso : COR} corTexto={corTexto} corSuave={minha ? MB.suave : C.textMuted} />
               </View>
             ) : m.tipo === 'arquivo' && m.midia_path ? (
               <ArquivoDaMensagem
@@ -1165,6 +1228,9 @@ export default function ChatGeralModal({
                   irParaFora('Conversas', { abrirCom: id, nome, em: Date.now() });
                 } : undefined}
                 onVerAgenda={navigation ? id => irParaFora('Evento', { id }) : undefined}
+                onAbrirMapa={temLocalizacao ? (d: any) => setMapaAberto({
+                  ponto: d.ao_vivo ? null : { lat: d.lat, lng: d.lng, nome: m.autor_nome || t('localizacao.tituloCurto') },
+                }) : undefined}
               />
             ) : !!m.texto && (
               <View style={ehFoto ? { paddingHorizontal: 8, paddingTop: 6 } : undefined}>
@@ -1288,6 +1354,27 @@ export default function ChatGeralModal({
             </TouchableOpacity>
           )}
         </View>
+
+        {!!meuAoVivo && new Date(meuAoVivo).getTime() > Date.now() && (
+          <View style={[cs.fixadaBar, { backgroundColor: '#00A88422', borderBottomColor: C.inputBarBorder, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+            <Ionicons name="radio" size={16} color="#00A884" />
+            <Text style={{ flex: 1, color: C.text, fontSize: 13 }} numberOfLines={1} onPress={() => setMapaAberto({})}>
+              {t('localizacao.voceCompartilha', { h: horaAte(meuAoVivo) })}
+            </Text>
+            <TouchableOpacity onPress={pararMeuAoVivo} hitSlop={8}>
+              <Text style={{ color: '#E53935', fontWeight: '800', fontSize: 13 }}>{t('localizacao.parar')}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {nAgendadas > 0 && !buscando && (
+          <TouchableOpacity onPress={() => setAgendadasAberto(true)}
+            style={[cs.fixadaBar, { backgroundColor: C.inputBarBg, borderBottomColor: C.inputBarBorder, flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+            <Ionicons name="time-outline" size={16} color={COR} />
+            <Text style={{ flex: 1, color: C.text, fontSize: 13 }}>{t('agendar.faixa', { count: nAgendadas })}</Text>
+            <Ionicons name="chevron-forward" size={16} color={C.textMuted} />
+          </TouchableOpacity>
+        )}
 
         {fixada && !buscando && (
           <TouchableOpacity style={[cs.fixadaBar, { backgroundColor: C.inputBarBg, borderBottomColor: C.inputBarBorder }]}
@@ -1495,6 +1582,8 @@ export default function ChatGeralModal({
                 <TouchableOpacity
                   style={[cs.sendBtn, { opacity: pendente || texto.trim() ? 1 : 0.5 }]}
                   onPress={pendente && !editando ? enviarPendente : enviarTexto}
+                  onLongPress={() => { if (texto.trim() && !editando && !pendente) setAgendarAberto(true); }}
+                  delayLongPress={400}
                   disabled={!pendente && !texto.trim()}
                 >
                   <Ionicons name={editando ? 'checkmark' : 'send'} size={editando ? 20 : 17} color="#fff" />
@@ -1521,7 +1610,29 @@ export default function ChatGeralModal({
         <CriarOracaoModal visivel={oracaoAberta} cor={COR} C={C} onFechar={() => setOracaoAberta(false)} onCriar={enviarOracao} />
         <CriarEventoModal visivel={eventoAberto} cor={COR} C={C} onFechar={() => setEventoAberto(false)} onCriar={enviarEvento}
           podeAgenda={fonte.tipo === 'grupo' && moderaChat} />
+        {CameraDoChat && (
+          <CameraDoChat
+            visivel={cameraAberta}
+            maxSegundos={VIDEO_MAX_SEGUNDOS}
+            onFechar={() => setCameraAberta(false)}
+            onEnviar={(c: any) => {
+              setCameraAberta(false);
+              if (c.tipo === 'foto') enviarImagem({ uri: c.uri, width: c.width, height: c.height, mimeType: 'image/jpeg' });
+              else enviarVideo({ uri: c.uri, duration: c.duracaoMs, mimeType: c.uri.toLowerCase().endsWith('.mov') ? 'video/quicktime' : 'video/mp4' });
+            }}
+          />
+        )}
         <EscolherContatoModal visivel={contatoAberto} cor={COR} C={C} onFechar={() => setContatoAberto(false)} onEscolher={enviarContato} />
+        <AgendarMensagemModal visivel={agendarAberto} cor={COR} C={C} previa={texto.trim()} onFechar={() => setAgendarAberto(false)} onAgendar={agendarTexto} />
+        <AgendadasModal visivel={agendadasAberto} chave={chave} cor={COR} C={C} onFechar={() => setAgendadasAberto(false)} onMudou={contarAgendadas} />
+        {temLocalizacao && (
+          <>
+            <EscolherLocalizacaoModal visivel={localAberto} cor={COR} C={C} onFechar={() => setLocalAberto(false)} onEscolher={enviarLocalizacao} />
+            <MapaDoChatModal visivel={!!mapaAberto} chave={chave} cor={(cs.header.backgroundColor as string) || COR} C={C}
+              ponto={mapaAberto?.ponto ?? null}
+              onFechar={() => { setMapaAberto(null); estouCompartilhando(chave).then(a => setMeuAoVivo(a?.ate ?? null)); }} />
+          </>
+        )}
         <MidiaDoChatModal visivel={midiaAberta} fonte={fonte} cor={(cs.header.backgroundColor as string) || COR} C={C}
           onFechar={() => setMidiaAberta(false)} onIrPara={irParaMensagem} />
         <FavoritasModal visivel={favoritasAberta} chave={chave} cor={(cs.header.backgroundColor as string) || COR} C={C}

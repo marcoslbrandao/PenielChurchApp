@@ -44,6 +44,7 @@ import {
   minhasConversas, membrosParaConversa, abrirConversa, minhaSituacao, definirMinhaDataNascimento,
   definirAceitaPrivadas, gerarCodigoVinculo, usarCodigoVinculo, conversasDosMeusFilhos,
   supervisaoConversas, supervisaoLer, erroDaConversa, apagarConversaParaMim,
+  meusEstadosDeConversa, arquivarConversa, marcarConversaNaoLida, type EstadoConversa,
   type ConversaResumo, type MembroParaConversa, type SituacaoPrivadas, type ConversaDoFilho,
   type ConversaSupervisao, type MensagemSupervisao,
 } from '../lib/conversas';
@@ -124,6 +125,9 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
   const locale = i18n.language === 'pt' ? 'pt-BR' : i18n.language;
 
   const [lista, setLista] = useState<ConversaResumo[]>([]);
+  // Arquivar / não lida (18/12/2026): estado só meu, por conversa.
+  const [estados, setEstados] = useState<Map<string, EstadoConversa>>(new Map());
+  const [verArquivadas, setVerArquivadas] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [situacao, setSituacao] = useState<SituacaoPrivadas | null>(null);
   const [aberta, setAberta] = useState<Aberta | null>(null);
@@ -164,8 +168,9 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
   const pendente = useRef<{ id: string; nome: string } | null>(null);
 
   const carregar = useCallback(async () => {
-    const [l, sit] = await Promise.all([minhasConversas(), minhaSituacao()]);
+    const [l, sit, est] = await Promise.all([minhasConversas(), minhaSituacao(), meusEstadosDeConversa()]);
     setLista(l);
+    setEstados(est);
     setSituacao(sit);
     setCarregando(false);
     return l;
@@ -352,6 +357,37 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
     );
   };
 
+  const arquivada = (c: ConversaResumo) => !!estados.get(c.conversa_id)?.arquivada;
+  const naoLidaManual = (c: ConversaResumo) => c.nao_lidas === 0 && !!estados.get(c.conversa_id)?.nao_lida;
+  const nArquivadas = lista.filter(arquivada).length;
+  const visiveis = lista.filter(c => (verArquivadas ? arquivada(c) : !arquivada(c)));
+  const mudarEstado = (c: ConversaResumo, novo: Partial<EstadoConversa>) =>
+    setEstados(prev => {
+      const m = new Map(prev);
+      m.set(c.conversa_id, { arquivada: arquivada(c), nao_lida: !!prev.get(c.conversa_id)?.nao_lida, ...novo });
+      return m;
+    });
+  const alternarArquivo = async (c: ConversaResumo) => {
+    abertas.current.get(c.conversa_id)?.close();
+    const sim = !arquivada(c);
+    mudarEstado(c, { arquivada: sim });
+    if (!(await arquivarConversa(c.conversa_id, sim))) carregar();
+  };
+  const alternarNaoLida = async (c: ConversaResumo) => {
+    const sim = !(c.nao_lidas > 0 || naoLidaManual(c));
+    mudarEstado(c, { nao_lida: sim });
+    if (!(await marcarConversaNaoLida(c.conversa_id, sim))) carregar();
+  };
+  const menuDaConversa = (c: ConversaResumo) => {
+    const lida = !(c.nao_lidas > 0 || naoLidaManual(c));
+    Alert.alert(c.outro_nome, undefined, [
+      { text: lida ? t('conversas.marcarNaoLida') : t('conversas.marcarLida'), onPress: () => alternarNaoLida(c) },
+      { text: arquivada(c) ? t('conversas.desarquivar') : t('conversas.arquivar'), onPress: () => alternarArquivo(c) },
+      { text: t('conversas.apagar'), style: 'destructive', onPress: () => confirmarApagar(c) },
+      { text: t('common.cancelar'), style: 'cancel' },
+    ]);
+  };
+
   // ── Render ────────────────────────────────────────────────────────────────
   if (!carregandoPapel && !ehMembro) {
     return (
@@ -388,7 +424,7 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
         <ActivityIndicator color={COR_PRIVADA} style={{ marginTop: 30 }} />
       ) : (
         <FlatList
-          data={lista}
+          data={visiveis}
           keyExtractor={c => c.conversa_id}
           contentContainerStyle={{ paddingBottom: insets.bottom + 30 }}
           ListHeaderComponent={(
@@ -415,7 +451,19 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={C.textDim} />
               </TouchableOpacity>
-              <Text style={s.secao}>{t('conversas.privadas')}</Text>
+              {(nArquivadas > 0 || verArquivadas) && (
+                <TouchableOpacity style={s.linha} onPress={() => setVerArquivadas(v => !v)}>
+                  <View style={[s.avatarIcone, { backgroundColor: C.textDim }]}>
+                    <Ionicons name={verArquivadas ? 'arrow-back' : 'archive-outline'} size={20} color="#fff" />
+                  </View>
+                  <View style={s.linhaMeio}>
+                    <Text style={s.nome}>{verArquivadas ? t('conversas.voltarConversas') : t('conversas.arquivadas')}</Text>
+                    {!verArquivadas && <Text style={s.previa}>{t('conversas.arquivadasN', { count: nArquivadas })}</Text>}
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={C.textDim} />
+                </TouchableOpacity>
+              )}
+              <Text style={s.secao}>{verArquivadas ? t('conversas.arquivadas') : t('conversas.privadas')}</Text>
             </View>
           )}
           ListEmptyComponent={(
@@ -439,13 +487,20 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
                 abertas.current.forEach((sw, id) => { if (id !== c.conversa_id) sw?.close(); });
               }}
               renderRightActions={() => (
-                <TouchableOpacity style={s.apagarAcao} onPress={() => confirmarApagar(c)} accessibilityLabel={t('conversas.apagar')}>
-                  <Ionicons name="trash-outline" size={20} color="#fff" />
-                  <Text style={s.apagarAcaoTexto}>{t('conversas.apagar')}</Text>
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row' }}>
+                  <TouchableOpacity style={[s.apagarAcao, { backgroundColor: '#6E7A85' }]} onPress={() => alternarArquivo(c)}
+                    accessibilityLabel={arquivada(c) ? t('conversas.desarquivar') : t('conversas.arquivar')}>
+                    <Ionicons name={arquivada(c) ? 'arrow-undo-outline' : 'archive-outline'} size={20} color="#fff" />
+                    <Text style={s.apagarAcaoTexto}>{arquivada(c) ? t('conversas.desarquivar') : t('conversas.arquivar')}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={s.apagarAcao} onPress={() => confirmarApagar(c)} accessibilityLabel={t('conversas.apagar')}>
+                    <Ionicons name="trash-outline" size={20} color="#fff" />
+                    <Text style={s.apagarAcaoTexto}>{t('conversas.apagar')}</Text>
+                  </TouchableOpacity>
+                </View>
               )}
             >
-            <TouchableOpacity style={s.linha} onPress={() => setAberta(abertaDe(c))}>
+            <TouchableOpacity style={s.linha} onPress={() => setAberta(abertaDe(c))} onLongPress={() => menuDaConversa(c)} delayLongPress={350}>
               {c.grupo && c.grupo_foto ? (
                 <FotoDoGrupo caminho={c.grupo_foto} estilo={s.avatarIcone} />
               ) : c.grupo ? (
@@ -468,6 +523,7 @@ export default function ConversasScreen({ navigation, route }: { navigation: any
                 {c.nao_lidas > 0 && (
                   <View style={s.badge}><Text style={s.badgeTexto}>{c.nao_lidas > 99 ? '99+' : c.nao_lidas}</Text></View>
                 )}
+                {naoLidaManual(c) && <View style={[s.badge, { minWidth: 14, height: 14, borderRadius: 7, paddingHorizontal: 0 }]} />}
               </View>
             </TouchableOpacity>
             </Swipeable>

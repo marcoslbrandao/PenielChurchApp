@@ -20,6 +20,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../lib/theme';
 import { listarMemes, salvarMeme, apagarMeme, ehMemeVideo, MEME_VIDEO_MAX_SEGUNDOS, type Meme } from '../lib/memes';
 import GifDeVideo from './GifDeVideo';
+import CriarFigurinhaModal, { figurinhaDisponivel } from './CriarFigurinhaModal';
 import { buscarGifs, gifParaEnviar, type Gif } from '../lib/gifs';
 import { binarioTemSeletorDeArquivos } from '../lib/chatGeral';
 
@@ -39,6 +40,9 @@ export default function MemesModal({ visivel, onFechar, onEscolher, onEscolherGi
   const [memes, setMemes] = useState<Meme[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [salvando, setSalvando] = useState(false);
+  // Criar figurinha (1.8.0): só aparece no binário que tem os módulos.
+  const [criando, setCriando] = useState(false);
+  const podeCriar = figurinhaDisponivel();
 
   // GIFs
   const [busca, setBusca] = useState('');
@@ -246,6 +250,12 @@ export default function MemesModal({ visivel, onFechar, onEscolher, onEscolherGi
               {!carregando && lista.length === 0 && podeAdicionar && (
                 <Text style={[st.dica, { color: C.textMuted }]}>{aba === 'meus' ? t('memes.vazioMeus') : t('memes.vazioIgreja')}</Text>
               )}
+              {podeAdicionar && podeCriar && (
+                <TouchableOpacity onPress={() => setCriando(true)} style={[st.botao, { borderColor: cor, backgroundColor: cor, alignSelf: 'center', marginTop: 10 }]}>
+                  <Ionicons name="sparkles" size={16} color="#fff" />
+                  <Text style={[st.botaoTexto, { color: '#fff' }]}>{t('figurinha.criar')}</Text>
+                </TouchableOpacity>
+              )}
               {podeAdicionar && binarioTemSeletorDeArquivos() && (
                 <View style={st.linhaBotoes}>
                   <TouchableOpacity onPress={importarFigurinhas} disabled={salvando} style={[st.botao, { borderColor: cor }]}>
@@ -262,6 +272,14 @@ export default function MemesModal({ visivel, onFechar, onEscolher, onEscolherGi
           )}
         </View>
       </KeyboardAvoidingView>
+      <CriarFigurinhaModal
+        visivel={criando}
+        onFechar={() => setCriando(false)}
+        onSalvo={() => { carregar(); Alert.alert(t('figurinha.titulo'), t('figurinha.salva')); }}
+        userId={userId}
+        daIgreja={aba === 'igreja'}
+        cor={cor}
+      />
     </Modal>
   );
 }

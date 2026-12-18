@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.uk.penielchurch'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.recorte"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+dependencies {
+  // Recorte de pessoa/objeto do Google (ML Kit, via Google Play services:
+  // o modelo e baixado pelo proprio Play services, nao aumenta o app).
+  implementation 'com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1'
+  implementation 'androidx.exifinterface:exifinterface:1.3.7'
+}

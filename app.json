@@ -3,8 +3,8 @@
     "name": "Peniel Church",
     "slug": "PenielChurchApp",
     "scheme": "penielchurch",
-    "version": "1.7.1",
-    "runtimeVersion": "1.7.0",
+    "version": "1.8.0",
+    "runtimeVersion": "1.8.0",
     "updates": {
       "url": "https://u.expo.dev/f53e9e07-9556-4ea8-80e0-da4487b38e56",
       "requestHeaders": {
@@ -75,6 +75,16 @@
         }
       ],
       "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Usado para enviar e compartilhar sua localização nos chats da igreja, como no WhatsApp.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
+          "isAndroidBackgroundLocationEnabled": false
+        }
+      ],
+      "react-native-maps",
       [
         "expo-screen-orientation",
         {

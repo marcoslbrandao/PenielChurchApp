@@ -147,6 +147,9 @@ export function destinoDaNotificacao(
     case 'aniversario_visitante':
       // Parabéns do próprio visitante: o cartão está na Home.
       return abaPrincipal('Inicio');
+    case 'kids':
+      // Peniel Kids (18/12/2026): check-in, chamada da salinha e retirada.
+      return acesso.logado ? { nome: 'PenielKids' } : SININHO;
     case 'birthday':
       // Rota do Stack (modal), como Devocionais. A lista é servida pela RPC
       // `aniversariantes_do_mes`, que devolve vazio sem sessão — então quem

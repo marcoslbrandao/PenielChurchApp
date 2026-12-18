@@ -195,6 +195,25 @@ export async function apagarGrupo(conversa: string): Promise<boolean> {
 
 /** Apagar conversa só para mim (10/12/2026): some da minha lista; a outra
  *  pessoa continua vendo. Mensagem nova depois traz a conversa de volta. */
+// ── Arquivar e marcar como não lida (18/12/2026), só para mim ──────────────
+export type EstadoConversa = { arquivada: boolean; nao_lida: boolean };
+export async function meusEstadosDeConversa(): Promise<Map<string, EstadoConversa>> {
+  const { data, error } = await supabase.rpc('meus_estados_de_conversa');
+  const m = new Map<string, EstadoConversa>();
+  if (!error) for (const e of (data ?? []) as { conversa_id: string; arquivada: boolean; nao_lida: boolean }[]) {
+    m.set(e.conversa_id, { arquivada: e.arquivada, nao_lida: e.nao_lida });
+  }
+  return m;
+}
+export async function arquivarConversa(conversa: string, arquivar: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc('conversa_arquivar', { p_conversa: conversa, p_arquivar: arquivar });
+  return !error && data === true;
+}
+export async function marcarConversaNaoLida(conversa: string, naoLida: boolean): Promise<boolean> {
+  const { data, error } = await supabase.rpc('conversa_marcar_nao_lida', { p_conversa: conversa, p_nao_lida: naoLida });
+  return !error && data === true;
+}
+
 export async function apagarConversaParaMim(conversa: string): Promise<boolean> {
   const { data, error } = await supabase.rpc('apagar_conversa_para_mim', { p_conversa: conversa });
   return !error && data === true;

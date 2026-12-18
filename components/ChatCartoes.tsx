@@ -24,6 +24,8 @@ import {
 import { deLinha, type FonteChat } from '../lib/chatFonte';
 import { urlDaMidia, type MensagemGeral } from '../lib/chatGeral';
 import { membrosParaConversa, type MembroParaConversa } from '../lib/conversas';
+import { MiniMapa } from './LocalizacaoModais';
+import { horaCurta } from '../lib/localizacao';
 
 type Cores = { text: string; textMuted: string; sheetBg: string; chipBg: string; inputBg: string; bubbleOtherBorder: string };
 
@@ -36,7 +38,7 @@ const COR_TOPO_ORACAO = '#C99700';
 const COR_EVENTO = '#E8590C';
 
 // ── Cartão dentro da bolha ──────────────────────────────────────────────────
-export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPress, onAbrirVersiculo, onAbrirContato, onVerAgenda }: {
+export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPress, onAbrirVersiculo, onAbrirContato, onVerAgenda, onAbrirMapa }: {
   id: string; cor: string; corTexto: string; corSuave: string; corTrilho: string;
   onLongPress?: () => void;
   /** Versículo: abre a Bíblia do app no trecho. */
@@ -45,6 +47,8 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
   onAbrirContato?: (userId: string, nome: string) => void;
   /** Evento ligado à Agenda: abre a tela do evento. */
   onVerAgenda?: (agendaId: string) => void;
+  /** Localização: abre o mapa do chat (com quem está ao vivo). */
+  onAbrirMapa?: (dados: any, autorId: string) => void;
 }) {
   const { t } = useTranslation();
   const [c, setC] = useState<Cartao | null>(null);
@@ -202,6 +206,29 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
             <Ionicons name="book-outline" size={16} color={cor} />
             <Text style={{ color: cor, fontWeight: '800', fontSize: 14 }}>{t('cartoes.abrirNaBiblia')}</Text>
           </TouchableOpacity>
+        )}
+      </Pressable>
+    );
+  }
+
+  // ── Localização (1.8.0) ──
+  if (c.tipo === 'localizacao') {
+    const aoVivo = !!c.dados.ao_vivo;
+    const ativo = aoVivo && !!c.dados.ate && new Date(c.dados.ate).getTime() > Date.now();
+    return (
+      <Pressable onPress={() => onAbrirMapa?.(c.dados, c.autor_id)} onLongPress={onLongPress} delayLongPress={300} style={{ gap: 8, paddingVertical: 2 }}>
+        {onAbrirMapa ? <MiniMapa lat={c.dados.lat} lng={c.dados.lng} cor={cor} /> : null}
+        {rotulo(aoVivo ? t('localizacao.aoVivoCurto').toUpperCase() : t('localizacao.tituloCurto').toUpperCase(), aoVivo ? 'radio' : 'location', ativo || !aoVivo ? cor : corSuave)}
+        <Text style={{ color: corTexto, fontSize: 14 }} numberOfLines={2}>
+          {aoVivo
+            ? (ativo ? t('localizacao.ate', { h: horaCurta(c.dados.ate) }) : t('localizacao.encerrada'))
+            : (c.dados.endereco ?? `${Number(c.dados.lat).toFixed(5)}, ${Number(c.dados.lng).toFixed(5)}`)}
+        </Text>
+        {!!onAbrirMapa && (
+          <View style={[st.botaoCheio, { borderColor: cor, backgroundColor: 'transparent' }]}>
+            <Ionicons name="map-outline" size={16} color={cor} />
+            <Text style={{ color: cor, fontWeight: '800', fontSize: 14 }}>{t('localizacao.verNoMapa')}</Text>
+          </View>
         )}
       </Pressable>
     );

@@ -338,7 +338,7 @@ export function AnexarFolha({ visivel, opcoes, C, onFechar }: {
               <View style={[st.bolaGrade, { backgroundColor: o.cor }]}>
                 <Ionicons name={o.icone as any} size={24} color="#fff" />
               </View>
-              <Text style={{ color: C.text, fontSize: 12.5, marginTop: 6, textAlign: 'center' }} numberOfLines={2}>{o.texto}</Text>
+              <Text style={{ color: C.text, fontSize: 12.5, marginTop: 6, textAlign: 'center', paddingHorizontal: 2 }} numberOfLines={3}>{o.texto}</Text>
             </TouchableOpacity>
           ))}
         </Pressable>

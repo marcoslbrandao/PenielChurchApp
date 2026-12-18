@@ -30,6 +30,15 @@
       "ios": {
         "ascAppId": "6776841788"
       }
+    },
+    "interno": {
+      "android": {
+        "serviceAccountKeyPath": "./google-play-service-account.json",
+        "track": "internal"
+      },
+      "ios": {
+        "ascAppId": "6776841788"
+      }
     }
   }
 }

@@ -289,11 +289,11 @@ export function PlanoCard({ p, C, logado, ehAdmin, userId, onAbrir, onPedirLogin
       <View style={st.rodape}>
         <TouchableOpacity style={st.acao} onPress={() => setVerTodos(v => !v)}>
           <Ionicons name={verTodos ? 'chevron-up' : 'list'} size={16} color={C.planoMarca} />
-          <Text style={st.acaoTexto} numberOfLines={1}>{verTodos ? t('biblia.ocultarPlano') : t('biblia.verPlanoCompleto')}</Text>
+          <Text style={st.acaoTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{verTodos ? t('biblia.ocultarPlano') : t('biblia.verPlanoCompleto')}</Text>
         </TouchableOpacity>
         <TouchableOpacity style={st.acao} onPress={() => setEscolher(true)}>
           <Ionicons name="swap-horizontal" size={16} color={C.planoMarca} />
-          <Text style={st.acaoTexto} numberOfLines={1}>{t('planos.trocar')}</Text>
+          <Text style={st.acaoTexto} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{t('planos.trocar')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -454,7 +454,7 @@ function estilos(C: PaletaPlano) { return StyleSheet.create({
   rodape: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 },
   // Botoes "Ver plano completo" e "Trocar plano": contorno na cor de destaque
   // para chamarem atencao sem competir com o botao dourado de marcar.
-  acao: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 8, borderRadius: 12, borderWidth: 1.5, borderColor: C.planoMarca, backgroundColor: C.chipBg },
+  acao: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 12, borderWidth: 1.5, borderColor: C.planoMarca, backgroundColor: C.chipBg },
   acaoTexto: { fontSize: 13, fontWeight: '700', color: C.planoMarca, flexShrink: 1 },
   botao: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: C.ouro, borderRadius: 12, paddingVertical: 12, marginHorizontal: 14, marginBottom: 14 },
   botaoTexto: { fontSize: 13, fontWeight: '700', color: C.ouroBotaoTexto },

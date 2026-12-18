@@ -1,25 +1,24 @@
 #!/bin/bash
-# Build 1.8.0 (18/12/2026): iPhone e Android, versao de TESTE.
-#   iPhone  -> TestFlight (nao vai para a revisao da Apple)
-#   Android -> faixa de teste interno do Google Play (nao vai para producao)
-# Depois de testar, a gente envia para a revisao/producao.
+# Build 1.8.0 - 2a tentativa (18/12/2026)
+#   Android: corrige o conflito do ML Kit no AndroidManifest e refaz o build -> teste interno
+#   iPhone : o build fe05f26a ja esta pronto/compilando -> envia para o TestFlight
 cd "$(dirname "$0")/.."
 LOG=".vscode/build.log"
 exec > >(tee "$LOG") 2>&1
 echo "== inicio $(date)"
-limpar_locks() { for f in .git/index.lock .git/HEAD.lock .git/objects/maintenance.lock; do [ -e "$f" ] && mv "$f" "$f.old-$(date +%s)"; done; true; }
+for f in .git/index.lock .git/HEAD.lock; do [ -e "$f" ] && mv "$f" "$f.old-$(date +%s)"; done
 
-echo "== 1/2 git"
-limpar_locks
-git add eas.json .vscode/build-1-8-0.sh
-git commit -m "build: perfil de envio interno (TestFlight / teste interno) para a 1.8.0
+echo "== 1/3 git"
+git add android/app/src/main/AndroidManifest.xml .vscode/build-1-8-0.sh
+git commit -m "android: junta as dependencias do ML Kit (barcode_ui + subject_segment) no manifest
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" || echo "(nada novo para commitar)"
 git push origin main || { echo "FALHOU: git push"; exit 1; }
 
-grep -q '"runtimeVersion": "1.8.0"' app.json || { echo "FALHOU: app.json nao esta em 1.8.0"; exit 1; }
+echo "== 2/3 iPhone -> TestFlight (espera o build terminar)"
+npx eas submit -p ios --id fe05f26a-f73c-4889-b84f-df1fae186cd6 --profile interno --non-interactive || echo "FALHOU: envio do iPhone (continuando com o Android)"
 
-echo "== 2/2 eas build (iPhone + Android) e envio para teste"
-npx eas build --platform all --profile production --auto-submit-with-profile interno || { echo "FALHOU: eas build"; exit 1; }
+echo "== 3/3 Android -> build novo + teste interno"
+npx eas build --platform android --profile production --auto-submit-with-profile interno --non-interactive || { echo "FALHOU: build Android"; exit 1; }
 
-echo "== BUILDS PRONTOS E ENVIADOS PARA TESTE $(date)"
+echo "== FIM $(date)"

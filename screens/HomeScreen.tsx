@@ -355,13 +355,16 @@ const MESES_ABREV: Record<string, string[]> = {
   es: ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'],
   fr: ['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'],
 };
-function proximaData(diaSemana: number, lang: string = 'pt'): { dia: number; mes: string } {
+// voltaEm (AAAA-MM-DD): recorrente em recesso — conta a partir do retorno.
+function proximaData(diaSemana: number, lang: string = 'pt', voltaEm?: string | null): { dia: number; mes: string; emRecesso: boolean } {
   const MESES = MESES_ABREV[lang] ?? MESES_ABREV.pt;
   const hoje = new Date();
-  const diff = (diaSemana - hoje.getDay() + 7) % 7;
-  const proxima = new Date(hoje);
-  proxima.setDate(hoje.getDate() + diff);
-  return { dia: proxima.getDate(), mes: MESES[proxima.getMonth()] };
+  const emRecesso = !!voltaEm && voltaEm > hoje.toLocaleDateString('en-CA');
+  const base = emRecesso ? new Date(`${voltaEm}T12:00:00`) : hoje;
+  const diff = (diaSemana - base.getDay() + 7) % 7;
+  const proxima = new Date(base);
+  proxima.setDate(base.getDate() + diff);
+  return { dia: proxima.getDate(), mes: MESES[proxima.getMonth()], emRecesso };
 }
 
 // Data real (AAAA-MM-DD) no mesmo formato que `proximaData` devolve — usada
@@ -791,6 +794,24 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
   // e o card cai no valor fixo de sempre. Nunca some da tela.
   const [proximoEstudo, setProximoEstudo] = useState<{ data: string; horario: string } | null>(null);
 
+  // Recesso (19/12/2026): `agenda_eventos.volta_em` diz quando um recorrente
+  // volta. Guardado por dia da semana — oração (2) e estudo (3).
+  const [voltaEmPorDia, setVoltaEmPorDia] = useState<Record<number, string>>({});
+  useFocusEffect(
+    useCallback(() => {
+      let cancelado = false;
+      supabase.from('agenda_eventos').select('dia_semana, volta_em')
+        .eq('recorrente', true).not('volta_em', 'is', null)
+        .then(({ data }) => {
+          if (cancelado) return;
+          const mapa: Record<number, string> = {};
+          ((data ?? []) as any[]).forEach(r => { if (r.dia_semana !== null) mapa[r.dia_semana] = r.volta_em; });
+          setVoltaEmPorDia(mapa);
+        });
+      return () => { cancelado = true; };
+    }, [])
+  );
+
   useFocusEffect(
     useCallback(() => {
       let cancelado = false;
@@ -1042,9 +1063,11 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
     // três continuam calculados pelo dia da semana — culto, oração e Alive não
     // têm onde morar no banco ainda.
     const real = e.id === 3 && proximoEstudo ? proximoEstudo : null;
+    const voltaEm = e.id === 2 || e.id === 3 ? voltaEmPorDia[e.diaSemana] : undefined;
+    const calculada = proximaData(e.diaSemana, i18n.language, voltaEm);
     const quando = real
       ? diaMesDeISO(real.data, i18n.language)
-      : proximaData(e.diaSemana, i18n.language);
+      : { dia: calculada.dia, mes: calculada.mes };
     // Data local, não `toISOString` (UTC): entre 0h e 1h no horário de verão
     // britânico o UTC ainda é ontem, e o selo "Hoje" sumia do estudo.
     const agora = new Date();
@@ -1053,7 +1076,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
       ...e,
       ...quando,
       horario: real ? real.horario : e.horario,
-      hoje: real ? real.data === hojeISO : e.diaSemana === new Date().getDay(),
+      hoje: real ? real.data === hojeISO : !calculada.emRecesso && e.diaSemana === new Date().getDay(),
     };
   });
 

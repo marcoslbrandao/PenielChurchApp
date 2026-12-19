@@ -30,11 +30,15 @@ type PaletaAgenda = ReturnType<typeof paletaAgenda>;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 // Calcula a próxima data de um evento recorrente pelo dia da semana
-function proximaData(diaSemana: number, meses: string[]): { dia: number; mes: string; dataISO: string } {
+// voltaEm (AAAA-MM-DD): recorrente em recesso — conta a partir da data de
+// retorno em vez de hoje (ex.: oração e estudo voltando em janeiro).
+function proximaData(diaSemana: number, meses: string[], voltaEm?: string | null): { dia: number; mes: string; dataISO: string } {
   const hoje = new Date();
-  const diff = (diaSemana - hoje.getDay() + 7) % 7;
-  const proxima = new Date(hoje);
-  proxima.setDate(hoje.getDate() + diff);
+  const hojeISO = hoje.toLocaleDateString('en-CA');
+  const base = voltaEm && voltaEm > hojeISO ? new Date(`${voltaEm}T12:00:00`) : hoje;
+  const diff = (diaSemana - base.getDay() + 7) % 7;
+  const proxima = new Date(base);
+  proxima.setDate(base.getDate() + diff);
   return {
     dia: proxima.getDate(),
     mes: meses[proxima.getMonth()],
@@ -64,6 +68,7 @@ type EventoDB = {
   link_zoom: string | null; meeting_id: string | null; passcode: string | null;
   map_url: string | null; especial: boolean; cor: string | null;
   imagem_url?: string | null; cta_url?: string | null;
+  volta_em?: string | null;
 };
 
 type EventoUI = {
@@ -391,7 +396,7 @@ export default function AgendaScreen() {
   // Calcula datas dinamicamente (recorrente = próxima ocorrência; senão, a data cadastrada)
   const eventosComData: EventoUI[] = eventosNormais.map(e => {
     const dt = e.recorrente && e.dia_semana !== null
-      ? proximaData(e.dia_semana, MESES)
+      ? proximaData(e.dia_semana, MESES, e.volta_em)
       : e.data ? formatDataEspecifica(e.data, MESES, MESES_LONGOS, DATA_DE) : { dia: 0, mes: '', dataISO: '' };
     return {
       id: e.id, nome: e.nome, tipo: e.tipo, horario: e.horario, local: e.local,
@@ -421,7 +426,7 @@ export default function AgendaScreen() {
       if (e.data && e.data_fim) data = intervaloDeDatas(e.data, e.data_fim, MESES_LONGOS, DATA_DE);
       else if (e.data) data = formatDataEspecifica(e.data, MESES, MESES_LONGOS, DATA_DE).label;
       else if (e.recorrente && e.dia_semana !== null) {
-        const p = proximaData(e.dia_semana, MESES);
+        const p = proximaData(e.dia_semana, MESES, e.volta_em);
         data = `${DIAS_SEMANA[e.dia_semana]} · ${p.dia} ${p.mes}`;
       }
       return {

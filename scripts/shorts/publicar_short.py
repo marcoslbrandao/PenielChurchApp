@@ -136,11 +136,11 @@ def montar(entrada: str, saida: str, v: dict, info: dict, srt: str | None):
         # Tamanho em unidades do libass (altura de referência 288). Em pé:
         # ~49 px numa tela de 1920, a 320 px do fim da tela (22/12/2026: letra
         # ~30% maior, bloco mais largo e mais embaixo, sem encostar no título
-        # do YouTube); deitado: ~32 px numa de 1080. WrapStyle=2:
+        # do YouTube); deitado: ~45 px numa de 1080 (22/12/2026: 40% maior). WrapStyle=2:
         # o libass não quebra sozinho — as linhas (no máximo 3) vêm prontas.
-        estilo = ('FontName=DejaVu Sans,Bold=1,FontSize=' + ('7.3' if vertical else '8.5') + ',PrimaryColour=&H00FFFFFF,'
+        estilo = ('FontName=DejaVu Sans,Bold=1,FontSize=' + ('7.3' if vertical else '12') + ',PrimaryColour=&H00FFFFFF,'
                   'OutlineColour=&H00000000,BackColour=&H99000000,BorderStyle=4,Outline=0,Shadow=0,Alignment=2,'
-                  'WrapStyle=2,MarginL=20,MarginR=20,MarginV=' + ('48' if vertical else '20'))
+                  'WrapStyle=2,MarginL=20,MarginR=20,MarginV=' + ('48' if vertical else '18'))
         filtros.append(f"[{atual}]subtitles='{esc(srt)}':force_style='{estilo}'[v2]")
         atual = 'v2'
     rodar(['ffmpeg', '-y', '-i', entrada, '-filter_complex', ';'.join(filtros), '-map', f'[{atual}]', '-map', '0:a?',

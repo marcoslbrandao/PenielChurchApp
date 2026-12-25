@@ -108,11 +108,20 @@ Deno.serve(async (req) => {
     // linha em `avisos` — é assim que esse conteúdo aparece no sininho da Home
     // de quem é do grupo. Devocionais e shorts JÁ têm webhook próprio e já
     // mandaram o push; empurrar o espelho deles também faria a mesma coisa
-    // chegar duas vezes no celular. Material, evento e chat não têm webhook
+    // chegar duas vezes no celular. Material e evento não têm webhook
     // próprio, então nesses o espelho é justamente quem manda o push.
     if (table === 'avisos' && (record.origem === 'devocional' || record.origem === 'short')) {
       return new Response(
         JSON.stringify({ message: `Espelho de ${record.origem} — push já enviado pelo webhook da tabela de origem.` }),
+        { status: 200 },
+      );
+    }
+
+    // Chat (25/12/2026): toda mensagem notifica, e quem manda é o gatilho
+    // `chat_notifica_mensagem` no banco. O aviso espelho fica só no sininho.
+    if (table === 'avisos' && record.origem === 'chat') {
+      return new Response(
+        JSON.stringify({ message: 'Espelho de chat: push enviado pelo gatilho da mensagem.' }),
         { status: 200 },
       );
     }

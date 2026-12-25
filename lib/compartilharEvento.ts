@@ -16,7 +16,8 @@ export type ConviteEvento = {
   quando?: string;        // "Domingo, 25 de outubro · 18h"
   local?: string | null;
   descricao?: string | null;
-  link?: string | null;   // cta_url / Zoom / mapa
+  link?: string | null;   // cta_url / Zoom
+  mapaUrl?: string | null; // "Como chegar" (21/12): vai no convite logo abaixo do local
   imagemUrl?: string | null;
 };
 
@@ -38,9 +39,11 @@ export function textoDoConvite(e: ConviteEvento, comLinkDaImagem = false): strin
     `📣 ${t('convite.titulo')}`,
     `*${e.nome}*`,
     [e.quando ? `📅 ${e.quando}` : '', e.local ? `📍 ${e.local}` : ''].filter(Boolean).join('\n'),
+    // Antes do mapa: o WhatsApp monta a previa do PRIMEIRO link (no Android, a capa).
+    comLinkDaImagem && e.imagemUrl ? e.imagemUrl : '',
+    e.mapaUrl ? `🗺️ ${t('agenda.comoChegar')}: ${e.mapaUrl}` : '',
     e.descricao ?? '',
     e.link ? `🔗 ${e.link}` : '',
-    comLinkDaImagem && e.imagemUrl ? e.imagemUrl : '',
     `${t('convite.voceEConvidado')} 🙏`,
     linhaCompartilharApp(),
   ];

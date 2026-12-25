@@ -247,7 +247,7 @@ function EventoEspecialCard({ evento, onAbrirLink, inscricoes }: { evento: Espec
   const convidar = () => compartilharEvento({
     nome, quando: [evento.data, evento.horario].filter(Boolean).join(' · '),
     local: evento.local, descricao,
-    link: evento.ctaUrl ?? evento.linkZoom ?? evento.mapUrl, imagemUrl: evento.imagemUrl,
+    link: evento.ctaUrl ?? evento.linkZoom, mapaUrl: evento.mapUrl, imagemUrl: evento.imagemUrl,
   });
   const quando = [evento.data, evento.horario].filter(Boolean).join(' · ');
   return (
@@ -271,10 +271,10 @@ function EventoEspecialCard({ evento, onAbrirLink, inscricoes }: { evento: Espec
             onPress={convidar}
             hitSlop={8}
             accessibilityRole="button"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14, backgroundColor: evento.cor + '1A' }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 16, backgroundColor: evento.cor, borderWidth: isDark ? 1 : 0, borderColor: 'rgba(255,255,255,0.35)' }}
           >
-            <Ionicons name="share-social-outline" size={13} color={evento.cor} />
-            <Text style={{ fontSize: 11, fontWeight: '700', color: evento.cor }}>{t('convite.botaoCurto')}</Text>
+            <Ionicons name="share-social" size={14} color="#fff" />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{t('common.compartilhar')}</Text>
           </TouchableOpacity>
         </View>
         {!!quando && (

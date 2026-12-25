@@ -7,6 +7,7 @@ import { supabase } from './supabase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import i18n from 'i18next';
 import { audioDoChatTocando } from './audioDoChat';
+import { chatAberto } from './chatAberto';
 
 // Preferência de push deste APARELHO. Fica no aparelho, e não no perfil, de
 // propósito: quem tem o app no celular e no tablet pode querer receber só num
@@ -17,15 +18,31 @@ const PROJECT_ID = 'f53e9e07-9556-4ea8-80e0-da4487b38e56';
 // SDK 54: `shouldShowBanner` + `shouldShowList` substituem `shouldShowAlert`.
 // Sem eles a notificação chegava mas não aparecia com o app em primeiro plano.
 Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    // Ouvindo um áudio do chat: a notificação chega sem som, para não tomar
-    // o áudio do celular e pausar a mensagem de voz (03/12/2026).
-    shouldPlaySound: !audioDoChatTocando(),
-    shouldSetBadge: false,
-  }),
+  handleNotification: async notificacao => {
+    // Toda mensagem dos chats notifica (25/12/2026). Com aquele chat aberto na
+    // tela a pessoa já está lendo: sem faixa e sem som, como no WhatsApp.
+    const lendo = ehDoChatAberto(notificacao.request.content.data);
+    return {
+      shouldShowBanner: !lendo,
+      shouldShowList: !lendo,
+      // Ouvindo um áudio do chat: a notificação chega sem som, para não tomar
+      // o áudio do celular e pausar a mensagem de voz (03/12/2026).
+      shouldPlaySound: !lendo && !audioDoChatTocando(),
+      shouldSetBadge: false,
+    };
+  },
 });
+
+// A notificação é do chat que está na tela agora? `destino` é o mesmo texto de
+// lib/chatFonte.ts: 'igreja', 'banda', o id do grupo ou 'privada:<conversa>'.
+function ehDoChatAberto(dados: Record<string, unknown> | null | undefined): boolean {
+  const aberto = chatAberto()?.destino;
+  if (!aberto || !dados) return false;
+  if (dados.type === 'chat_igreja') return aberto === 'igreja';
+  if (dados.type === 'conversa') return aberto === `privada:${dados.id}`;
+  if (dados.origem !== 'chat') return false;
+  return aberto === (dados.type === 'banda' ? 'banda' : dados.grupo);
+}
 
 // ─── Permissão do sistema ─────────────────────────────────────────────────────
 // 'concedida'       → o celular deixa receber

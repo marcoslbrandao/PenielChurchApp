@@ -531,7 +531,7 @@ type DestaqueHome = {
   id: string; nome: string; descricao: string | null; cor: string | null;
   data: string | null; recorrente: boolean; dia_semana: number | null;
   horario: string; cta_texto: string | null; cta_url: string | null;
-  imagem_url: string | null; local?: string | null;
+  imagem_url: string | null; local?: string | null; map_url?: string | null;
 };
 
 function DestaqueHomeCard({ evento, onAbrirAgenda, onInscrever }: { evento: DestaqueHome; onAbrirAgenda: () => void; onInscrever?: () => void }) {
@@ -566,7 +566,7 @@ function DestaqueHomeCard({ evento, onAbrirAgenda, onInscrever }: { evento: Dest
   // depois, o link do evento (ou a Agenda, se nao tiver link).
   const convidar = () => compartilharEvento({
     nome, quando: dataLabel, local: evento.local, descricao,
-    link: evento.cta_url, imagemUrl: evento.imagem_url,
+    link: evento.cta_url, mapaUrl: evento.map_url, imagemUrl: evento.imagem_url,
   });
   const abrirLink = () => { if (evento.cta_url) Linking.openURL(evento.cta_url); else onAbrirAgenda(); };
   // Evento com inscrição ligada (11/11/2026): o toque abre a página do evento.
@@ -592,10 +592,12 @@ function DestaqueHomeCard({ evento, onAbrirAgenda, onInscrever }: { evento: Dest
             onPress={convidar}
             hitSlop={8}
             accessibilityRole="button"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 14, backgroundColor: cor + '1A' }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 16, backgroundColor: cor, borderWidth: isDark ? 1 : 0, borderColor: 'rgba(255,255,255,0.35)' }}
           >
-            <Ionicons name="share-social-outline" size={13} color={cor} />
-            <Text style={{ fontSize: 11, fontWeight: '700', color: cor }}>{t('convite.botaoCurto')}</Text>
+            {/* Botao cheio (21/12): com a cor do evento so no texto, um evento
+                azul-marinho deixava o botao invisivel no modo noite. */}
+            <Ionicons name="share-social" size={14} color="#fff" />
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff' }}>{t('common.compartilhar')}</Text>
           </TouchableOpacity>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -877,7 +879,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
     useCallback(() => {
       supabase
         .from('agenda_eventos')
-        .select('id, nome, descricao, cor, data, data_fim, recorrente, dia_semana, horario, cta_texto, cta_url, imagem_url, local')
+        .select('id, nome, descricao, cor, data, data_fim, recorrente, dia_semana, horario, cta_texto, cta_url, imagem_url, local, map_url')
         .eq('destaque_home', true)
         .limit(1)
         .maybeSingle()

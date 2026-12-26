@@ -64,3 +64,30 @@ export async function compartilharEvento(e: ConviteEvento): Promise<void> {
     // A pessoa fechou o menu ou o aparelho recusou: nada a fazer.
   }
 }
+
+// Aviso em destaque da Home (26/12/2026): para mandar a quem não está no app
+// nem no chat da igreja. Mesmo caminho do convite: iPhone leva o banner junto;
+// Android leva o link do banner no texto. Sem "você é nosso convidado": aviso
+// não é convite.
+export async function compartilharAviso(a: { titulo: string; texto?: string | null; link?: string | null; imagemUrl?: string | null }): Promise<void> {
+  const texto = (comLinkDaImagem: boolean) => [
+    `📣 *${a.titulo}*`,
+    a.texto ?? '',
+    comLinkDaImagem && a.imagemUrl ? a.imagemUrl : '',
+    a.link ? `🔗 ${a.link}` : '',
+    '📍 Peniel Church · Abbey Square, Reading, RG1 3BE',
+    linhaCompartilharApp(),
+  ].filter(p => p.trim().length > 0).join('\n\n');
+  try {
+    if (Platform.OS === 'ios' && a.imagemUrl) {
+      const arquivo = await baixarCapa(a.imagemUrl);
+      if (arquivo) {
+        await Share.share({ url: arquivo, message: texto(false) });
+        return;
+      }
+    }
+    await Share.share({ message: texto(Platform.OS !== 'ios'), title: a.titulo });
+  } catch {
+    // A pessoa fechou o menu ou o aparelho recusou: nada a fazer.
+  }
+}

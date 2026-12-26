@@ -12,7 +12,7 @@ import { useNotifications } from '../lib/useNotifications';
 import { useAniversarioHoje } from '../lib/useAniversarioHoje';
 import { getUltimaVisita, marcarComoVistoAgora, getIdsDispensados, dispensarAviso } from '../lib/notificacoesLidas';
 import { linhaCompartilharApp } from '../lib/appLinks';
-import { compartilharEvento } from '../lib/compartilharEvento';
+import { compartilharEvento, compartilharAviso } from '../lib/compartilharEvento';
 import { liveSemCota, liveComApi, urlDoVideo, YOUTUBE_CANAL_URL, YOUTUBE_LIVES_URL, type LiveAtual } from '../lib/youtubeCanal';
 import BotaoCompartilharDevocional from '../components/BotaoCompartilharDevocional';
 import DevocionalCorpo from '../components/DevocionalCorpo';
@@ -404,7 +404,7 @@ const eventosRecorrentes = [
 // Cada pessoa pode fechar no X: usa o MESMO mecanismo do sininho
 // (`dispensarAviso`), então fechar aqui também some de lá, e vice-versa —
 // é o mesmo aviso, não faria sentido ter dois estados de "já vi isso".
-type AvisoDestaque = { fixo?: boolean | null; destaque_home?: boolean | null; imagem_url?: string | null; id: string; titulo: string; texto: string; tipo: string;
+type AvisoDestaque = { apenas_membros?: boolean | null; fixo?: boolean | null; destaque_home?: boolean | null; imagem_url?: string | null; id: string; titulo: string; texto: string; tipo: string;
   cta_texto?: string | null; cta_url?: string | null };
 
 function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDispensar: () => void }) {
@@ -431,7 +431,22 @@ function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDis
       )}
       <Text style={styles.avisoDestaqueTitulo}>{titulo}</Text>
       {!!texto && <Text style={styles.avisoDestaqueTexto}>{texto}</Text>}
-      <BotaoAviso avisoId={aviso.id} texto={aviso.cta_texto} url={aviso.cta_url} cor="#E84B1A" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+        <BotaoAviso avisoId={aviso.id} texto={aviso.cta_texto} url={aviso.cta_url} cor="#E84B1A" />
+        {/* Compartilhar (26/12/2026): para quem não está no app. Aviso só
+            para membros não sai daqui. */}
+        {!aviso.apenas_membros && (
+          <TouchableOpacity
+            style={[ba.botao, { backgroundColor: '#E84B1A' }]}
+            activeOpacity={0.85}
+            accessibilityRole="button"
+            onPress={() => compartilharAviso({ titulo, texto, link: aviso.cta_url, imagemUrl: aviso.imagem_url })}
+          >
+            <Ionicons name="share-social" size={15} color="#fff" />
+            <Text style={ba.botaoTexto}>{t('common.compartilhar')}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }
@@ -841,7 +856,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
       (async () => {
         const { data } = await supabase
           .from('avisos')
-          .select('id, titulo, texto, tipo, cta_texto, cta_url, imagem_url, fixo, destaque_home')
+          .select('id, titulo, texto, tipo, cta_texto, cta_url, imagem_url, fixo, destaque_home, apenas_membros')
           .eq('destaque_home', true)
           .limit(1)
           .maybeSingle();

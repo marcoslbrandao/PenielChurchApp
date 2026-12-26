@@ -401,7 +401,7 @@ const eventosRecorrentes = [
 // Cada pessoa pode fechar no X: usa o MESMO mecanismo do sininho
 // (`dispensarAviso`), então fechar aqui também some de lá, e vice-versa —
 // é o mesmo aviso, não faria sentido ter dois estados de "já vi isso".
-type AvisoDestaque = { id: string; titulo: string; texto: string; tipo: string;
+type AvisoDestaque = { imagem_url?: string | null; id: string; titulo: string; texto: string; tipo: string;
   cta_texto?: string | null; cta_url?: string | null };
 
 function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDispensar: () => void }) {
@@ -421,6 +421,9 @@ function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDis
           <Ionicons name="close" size={18} color={C.textMuted} />
         </TouchableOpacity>
       </View>
+      {!!aviso.imagem_url && (
+        <Image source={{ uri: aviso.imagem_url }} style={styles.avisoDestaqueImagem} resizeMode="cover" />
+      )}
       <Text style={styles.avisoDestaqueTitulo}>{titulo}</Text>
       {!!texto && <Text style={styles.avisoDestaqueTexto}>{texto}</Text>}
       <BotaoAviso avisoId={aviso.id} texto={aviso.cta_texto} url={aviso.cta_url} cor="#E84B1A" />
@@ -797,7 +800,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
   const [proximoEstudo, setProximoEstudo] = useState<{ data: string; horario: string } | null>(null);
 
   // Recesso (19/12/2026): `agenda_eventos.volta_em` diz quando um recorrente
-  // volta. Guardado por dia da semana — oração (2) e estudo (3).
+  // volta. Guardado por dia da semana (culto, oração, estudo, Alive).
   const [voltaEmPorDia, setVoltaEmPorDia] = useState<Record<number, string>>({});
   useFocusEffect(
     useCallback(() => {
@@ -833,7 +836,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
       (async () => {
         const { data } = await supabase
           .from('avisos')
-          .select('id, titulo, texto, tipo, cta_texto, cta_url')
+          .select('id, titulo, texto, tipo, cta_texto, cta_url, imagem_url')
           .eq('destaque_home', true)
           .limit(1)
           .maybeSingle();
@@ -1065,7 +1068,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
     // três continuam calculados pelo dia da semana — culto, oração e Alive não
     // têm onde morar no banco ainda.
     const real = e.id === 3 && proximoEstudo ? proximoEstudo : null;
-    const voltaEm = e.id === 2 || e.id === 3 ? voltaEmPorDia[e.diaSemana] : undefined;
+    const voltaEm = voltaEmPorDia[e.diaSemana];
     const calculada = proximaData(e.diaSemana, i18n.language, voltaEm);
     const quando = real
       ? diaMesDeISO(real.data, i18n.language)
@@ -1674,6 +1677,7 @@ function buildStyles(C: PaletaHome) { return StyleSheet.create({
   avisoDestaqueCard: { backgroundColor: C.cardBg, borderRadius: 16, borderWidth: 1, borderColor: '#E84B1A55', padding: 14, marginBottom: 16 },
   avisoDestaqueTopo: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   avisoDestaqueLabel: { flex: 1, fontSize: 10, fontWeight: '800', color: '#E84B1A', textTransform: 'uppercase', letterSpacing: 1 },
+  avisoDestaqueImagem: { width: '100%', aspectRatio: 2, borderRadius: 12, marginBottom: 10 },
   avisoDestaqueTitulo: { fontSize: 15, fontWeight: '700', color: C.textPrimary },
   avisoDestaqueTexto: { fontSize: 13, color: C.textMuted, marginTop: 4, lineHeight: 19 },
   // Short em destaque

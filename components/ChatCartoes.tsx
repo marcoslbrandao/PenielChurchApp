@@ -2,8 +2,8 @@
 //
 // Cartões e telas extras dos chats (pedido do Marcos, 03/12/2026), iguais em
 // TODOS os chats (Igreja, grupos, Banda, conversas privadas e grupos):
-// • CartaoNaBolha — pedido de oração ("Estou orando"), evento com presença
-//   (Vou / Talvez / Não vou), versículo ("Abrir na Bíblia") e contato;
+// • CartaoNaBolha — pedido de oração ("Estou orando"), evento
+//   (título, data, local e "Ver na Agenda"), versículo ("Abrir na Bíblia") e contato;
 // • CriarOracaoModal, CriarEventoModal, EscolherContatoModal;
 // • MidiaDoChatModal — mídia, links e documentos da conversa;
 // • FavoritasModal — mensagens com estrela.
@@ -125,15 +125,9 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
     );
   }
 
-  // ── Evento com presença ──
+  // ── Evento ── (sem Vou / Talvez / Não vou desde 26/12/2026, pedido do Marcos)
   if (c.tipo === 'evento') {
     const d = c.dados as DadosEvento;
-    const opcoes: { r: RespostaCartao; txt: string; icone: string }[] = [
-      { r: 'vou', txt: t('cartoes.vou'), icone: 'checkmark-circle' },
-      { r: 'talvez', txt: t('cartoes.talvez'), icone: 'help-circle' },
-      { r: 'nao', txt: t('cartoes.naoVou'), icone: 'close-circle' },
-    ];
-    const total = n('vou') + n('talvez') + n('nao');
     return (
       <Pressable onLongPress={onLongPress} delayLongPress={300} style={{ width: 260, gap: 7, paddingVertical: 2 }}>
         {/* Capa do evento (eventos dos grupos, 10/12/2026). */}
@@ -154,37 +148,11 @@ export function CartaoNaBolha({ id, cor, corTexto, corSuave, corTrilho, onLongPr
             <Text style={{ color: corTexto, fontSize: 13.5, flexShrink: 1 }}>{d.local}</Text>
           </View>
         )}
-        {/* Um botão por linha, largura toda (03/12/2026): lado a lado os três
-            ficavam espremidos e "Talvez" encostava em "Não vou". */}
-        <View style={{ gap: 6, marginTop: 4 }}>
-          {opcoes.map(o => {
-            const minha = c.minha === o.r;
-            return (
-              <TouchableOpacity key={o.r} onPress={() => responder(o.r)} onLongPress={onLongPress} activeOpacity={0.8}
-                style={[st.botaoEvento, { borderColor: minha ? COR_EVENTO : corTrilho, backgroundColor: minha ? COR_EVENTO : 'transparent' }]}>
-                {/* Cor fixa (laranja + branco), não a do chat: na minha bolha de grupo a
-                    cor do chat é branca e o botão marcado sumia (branco no branco). */}
-                <Ionicons name={o.icone as any} size={19} color={minha ? '#fff' : corTexto} />
-                <Text style={{ flex: 1, color: minha ? '#fff' : corTexto, fontSize: 14.5, fontWeight: '700' }} numberOfLines={1}>{o.txt}</Text>
-                <Text style={{ color: minha ? '#fff' : corSuave, fontSize: 14, fontWeight: '800' }}>{n(o.r)}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18 }}>
-          <TouchableOpacity onPress={() => setVerNomes(true)} disabled={total === 0} style={{ paddingVertical: 2 }}>
-            <Text style={{ color: total === 0 ? corSuave : cor, fontWeight: '700', fontSize: 12.5 }}>
-              {total === 0 ? t('cartoes.ninguemRespondeu') : t('cartoes.verRespostas')}
-            </Text>
+        {!!d.agenda_id && !!onVerAgenda && (
+          <TouchableOpacity onPress={() => onVerAgenda(d.agenda_id!)} style={{ alignSelf: 'center', paddingVertical: 2, marginTop: 2 }}>
+            <Text style={{ color: cor, fontWeight: '700', fontSize: 12.5 }}>{t('cartoes.verNaAgenda')}</Text>
           </TouchableOpacity>
-          {!!d.agenda_id && !!onVerAgenda && (
-            <TouchableOpacity onPress={() => onVerAgenda(d.agenda_id!)} style={{ paddingVertical: 2 }}>
-              <Text style={{ color: cor, fontWeight: '700', fontSize: 12.5 }}>{t('cartoes.verNaAgenda')}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        <NomesModal visivel={verNomes} titulo={`📅 ${d.titulo}`} cor={cor} onFechar={() => setVerNomes(false)}
-          grupos={opcoes.map(o => ({ rotulo: o.txt, nomes: c.respostas[o.r] ?? [] }))} />
+        )}
       </Pressable>
     );
   }

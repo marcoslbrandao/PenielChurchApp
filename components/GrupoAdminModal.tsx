@@ -541,7 +541,7 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
                   <View style={s.opcaoLinha}>
                     <View style={{ flex: 1 }}>
                       <Text style={s.opcaoTitulo}>{encontroParaEditar ? `Mandar de novo no chat do ${grupoNome}` : `Compartilhar no chat do ${grupoNome}`}</Text>
-                      <Text style={s.opcaoSub}>Vai como cartão de evento, com Vou / Talvez / Não vou.</Text>
+                      <Text style={s.opcaoSub}>Vai como cartão de evento, com a data, o horário e o local.</Text>
                     </View>
                     <Switch value={encNoChat} onValueChange={setEncNoChat} trackColor={{ true: cor, false: C.border }} />
                   </View>

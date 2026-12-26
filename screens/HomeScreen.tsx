@@ -78,7 +78,10 @@ function resolverLivroDoVersiculo(ref: string): { slug: string; capitulo: number
 
 // ─── Busca ────────────────────────────────────────────────────────────────────
 type AvisoResult = { id: string; titulo: string; texto: string; data: string; tipo: string;
-  cta_texto?: string | null; cta_url?: string | null; grupo?: string | null; origem?: string | null };
+  cta_texto?: string | null; cta_url?: string | null; grupo?: string | null; origem?: string | null; fixo?: boolean | null; destaque_home?: boolean | null };
+
+// Aviso fixo (26/12/2026): em destaque, ninguém fecha. Some ao sair do destaque.
+const avisoEstaFixo = (a: { fixo?: boolean | null; destaque_home?: boolean | null }) => !!a.fixo && !!a.destaque_home;
 
 // Linha de resultado de aviso na busca — título traduzido pro idioma do app.
 function AvisoResultRow({ aviso, onPress }: { aviso: AvisoResult; onPress: () => void }) {
@@ -401,7 +404,7 @@ const eventosRecorrentes = [
 // Cada pessoa pode fechar no X: usa o MESMO mecanismo do sininho
 // (`dispensarAviso`), então fechar aqui também some de lá, e vice-versa —
 // é o mesmo aviso, não faria sentido ter dois estados de "já vi isso".
-type AvisoDestaque = { imagem_url?: string | null; id: string; titulo: string; texto: string; tipo: string;
+type AvisoDestaque = { fixo?: boolean | null; destaque_home?: boolean | null; imagem_url?: string | null; id: string; titulo: string; texto: string; tipo: string;
   cta_texto?: string | null; cta_url?: string | null };
 
 function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDispensar: () => void }) {
@@ -417,9 +420,11 @@ function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDis
       <View style={styles.avisoDestaqueTopo}>
         <Ionicons name="megaphone" size={15} color="#E84B1A" />
         <Text style={styles.avisoDestaqueLabel}>{t('home.avisoImportante')}</Text>
-        <TouchableOpacity onPress={onDispensar} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-          <Ionicons name="close" size={18} color={C.textMuted} />
-        </TouchableOpacity>
+        {!avisoEstaFixo(aviso) && (
+          <TouchableOpacity onPress={onDispensar} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <Ionicons name="close" size={18} color={C.textMuted} />
+          </TouchableOpacity>
+        )}
       </View>
       {!!aviso.imagem_url && (
         <Image source={{ uri: aviso.imagem_url }} style={styles.avisoDestaqueImagem} resizeMode="cover" />
@@ -836,7 +841,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
       (async () => {
         const { data } = await supabase
           .from('avisos')
-          .select('id, titulo, texto, tipo, cta_texto, cta_url, imagem_url')
+          .select('id, titulo, texto, tipo, cta_texto, cta_url, imagem_url, fixo, destaque_home')
           .eq('destaque_home', true)
           .limit(1)
           .maybeSingle();
@@ -844,7 +849,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
         if (!data) { setAvisoDestaque(null); return; }
         const dispensados = await getIdsDispensados(user?.id);
         if (cancelado) return;
-        setAvisoDestaque(dispensados.includes((data as any).id) ? null : (data as AvisoDestaque));
+        setAvisoDestaque(!avisoEstaFixo(data as AvisoDestaque) && dispensados.includes((data as any).id) ? null : (data as AvisoDestaque));
       })();
       return () => { cancelado = true; };
     }, [user?.id])
@@ -953,7 +958,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
         buscarAvisosDoSininho(),
       ]);
       setNotifDismissedIds(dismissed);
-      const lista = ((data as AvisoResult[]) ?? []).filter(a => !dismissed.includes(a.id));
+      const lista = ((data as AvisoResult[]) ?? []).filter(a => avisoEstaFixo(a) || !dismissed.includes(a.id));
       setNotifAvisos(lista);
       const naoLidas = ultimaVisita
         ? lista.filter(a => new Date(a.data).getTime() > new Date(ultimaVisita).getTime()).length
@@ -967,7 +972,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
     setNotifLoading(true);
     buscarAvisosDoSininho()
       .then(({ data }) => {
-        const lista = ((data as AvisoResult[]) ?? []).filter(a => !notifDismissedIds.includes(a.id));
+        const lista = ((data as AvisoResult[]) ?? []).filter(a => avisoEstaFixo(a) || !notifDismissedIds.includes(a.id));
         setNotifAvisos(lista);
         setNotifLoading(false);
         setNotifNaoLidas(0);

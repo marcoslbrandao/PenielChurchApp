@@ -46,11 +46,13 @@ function formatarDDMMAAAA(iso: string): string {
   const [y, m, d] = iso.split('-');
   return `${d}/${m}/${y}`;
 }
-// Ate onde o voluntario pode marcar: fim do 2o mes seguinte (em outubro, 31/12).
-// O banco confere a mesma janela na policy de insert.
+// Ate onde o voluntario pode marcar: fim do 3o mes seguinte (em dezembro, 31/03).
+// Marcos, 28/12/2026: a escala e trimestral. O banco confere a mesma janela na
+// policy de insert.
+const MESES_A_FRENTE = 3;
 function limiteDaJanela(): string {
   const h = new Date();
-  return isoLocal(new Date(h.getFullYear(), h.getMonth() + 3, 0));
+  return isoLocal(new Date(h.getFullYear(), h.getMonth() + MESES_A_FRENTE + 1, 0));
 }
 function gradeDoMes(ano: number, mes: number): (string | null)[][] {
   const primeiro = new Date(ano, mes, 1).getDay();
@@ -75,7 +77,7 @@ function IndisponibilidadeEscalaModal({ visible, onClose, marcados, designadosEm
 }) {
   const { t, i18n } = useTranslation();
   const hoje = new Date();
-  const [offset, setOffset] = useState(0); // 0 = mes atual, ate 2
+  const [offset, setOffset] = useState(0); // 0 = mes atual, ate MESES_A_FRENTE
   useEffect(() => { if (visible) setOffset(0); }, [visible]);
   const ano = new Date(hoje.getFullYear(), hoje.getMonth() + offset, 1).getFullYear();
   const mes = new Date(hoje.getFullYear(), hoje.getMonth() + offset, 1).getMonth();
@@ -104,8 +106,8 @@ function IndisponibilidadeEscalaModal({ visible, onClose, marcados, designadosEm
               <Ionicons name="chevron-back" size={20} color={offset === 0 ? C.border : C.textMuted} />
             </TouchableOpacity>
             <Text style={md.mesTexto}>{nomeMes}</Text>
-            <TouchableOpacity onPress={() => setOffset(o => Math.min(2, o + 1))} disabled={offset === 2} hitSlop={10}>
-              <Ionicons name="chevron-forward" size={20} color={offset === 2 ? C.border : C.textMuted} />
+            <TouchableOpacity onPress={() => setOffset(o => Math.min(MESES_A_FRENTE, o + 1))} disabled={offset === MESES_A_FRENTE} hitSlop={10}>
+              <Ionicons name="chevron-forward" size={20} color={offset === MESES_A_FRENTE ? C.border : C.textMuted} />
             </TouchableOpacity>
           </View>
 

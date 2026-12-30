@@ -2390,11 +2390,11 @@ function lerDDMMAAAA(txt: string): string | null {
   if (isNaN(dt.getTime()) || dt.getDate() !== Number(d)) return null;
   return toISODate(dt);
 }
-// Fim padrao: fim do 2o mes seguinte, a mesma janela em que os voluntarios
-// podem marcar os dias em que nao podem (em outubro, 31/12).
+// Fim padrao: fim do 3o mes seguinte, a mesma janela em que os voluntarios
+// podem marcar os dias em que nao podem (em dezembro, 31/03).
 function fimPadraoDaEscala(): string {
   const h = new Date();
-  return toISODate(new Date(h.getFullYear(), h.getMonth() + 3, 0));
+  return toISODate(new Date(h.getFullYear(), h.getMonth() + 4, 0));
 }
 
 function GerarEscalaModal({ visible, areas, voluntarios, userId, onClose, onGerado }: {

@@ -153,7 +153,8 @@ export default function DevocionaisScreen({ navigation, route }: { navigation?: 
   const { t } = useTranslation();
   // Tres modos:
   // - `route.params.serie` → os devocionais daquela serie, em ordem (1, 2, 3...).
-  // - `route.params.grupo` → so os devocionais daquele grupo (aberto pelo grupo).
+  // - `route.params.grupo` → so os daquele grupo: cards das series do grupo e,
+  //   embaixo, os sem serie ("Outros devocionais"), 5 por vez (30/12/2026).
   // - sem parametro → Geral: primeiro os cards das series, depois os
   //   devocionais avulsos (sem serie). Pedido do Marcos (03/11): a lista
   //   estava longa demais.
@@ -164,6 +165,7 @@ export default function DevocionaisScreen({ navigation, route }: { navigation?: 
   const [series, setSeries] = useState<SerieDevocional[]>([]);
   const [loading, setLoading] = useState(true);
   const [abertoId, setAbertoId] = useState<string | null>(null);
+  const [visiveis, setVisiveis] = useState(5);
   const scrollRef = useRef<ScrollView>(null);
   const posicoes = useRef<Record<string, number>>({});
   // Abrir UM devocional (11/11/2026): o toque na notificacao (`abrir` = id) ou
@@ -184,9 +186,13 @@ export default function DevocionaisScreen({ navigation, route }: { navigation?: 
     else if (grupoFiltro) query = query.eq('grupo', grupoFiltro).order('data', { ascending: false });
     else query = query.is('grupo', null).order('data', { ascending: false });
 
-    const pedidoSeries = !serieFiltro && !grupoFiltro
-      ? supabase.from('devocional_series').select('*').eq('ativa', true).order('ordem', { ascending: true })
-      : Promise.resolve({ data: [] as any[] });
+    // Séries do mesmo destino da lista (30/12/2026): da igreja, ou do grupo.
+    const qSeries = supabase.from('devocional_series').select('*').eq('ativa', true);
+    const pedidoSeries = serieFiltro
+      ? Promise.resolve({ data: [] as any[] })
+      : grupoFiltro
+        ? qSeries.eq('grupo', grupoFiltro).order('ordem', { ascending: false })
+        : qSeries.is('grupo', null).order('ordem', { ascending: true });
 
     Promise.all([query, pedidoSeries]).then(([dev, ser]: any) => {
       setDevocionais((dev.data as Devocional[]) ?? []);
@@ -204,7 +210,7 @@ export default function DevocionaisScreen({ navigation, route }: { navigation?: 
       ? devocionais.find(d => d.id === abrirId)
       : devocionais.find(d => d.titulo.trim() === abrirTitulo!.trim());
     if (alvo) {
-      if (alvo.serie_id && !serieFiltro && !grupoFiltro && navigation?.replace) {
+      if (alvo.serie_id && !serieFiltro && navigation?.replace) {
         navigation.replace('Devocionais', { serie: alvo.serie_id, abrir: alvo.id });
         return;
       }
@@ -233,8 +239,13 @@ export default function DevocionaisScreen({ navigation, route }: { navigation?: 
     : grupoFiltro ? t(GRUPO_LABEL_KEY[grupoFiltro] ?? grupoFiltro) : t('devocionais.geral');
   const tituloTela = serieFiltro && serieAtual ? serieAtual.tituloTraduzido : t('devocionais.titulo');
 
-  // Geral: os devocionais de serie ficam dentro do card da serie.
-  const avulsos = serieFiltro || grupoFiltro ? devocionais : devocionais.filter(d => !d.serie_id);
+  // Os devocionais de serie ficam dentro do card da serie. Os de uma serie que
+  // nao veio (oculta) continuam na lista do grupo, para nao sumirem.
+  const avulsos = serieFiltro ? devocionais
+    : grupoFiltro ? devocionais.filter(d => !d.serie_id || !series.some(sr => sr.id === d.serie_id))
+    : devocionais.filter(d => !d.serie_id);
+  const indiceAberto = avulsos.findIndex(d => d.id === abertoId);
+  const limite = grupoFiltro ? Math.max(visiveis, indiceAberto + 1) : avulsos.length;
   // Serie so aparece depois que o primeiro devocional dela sai (pedido do
   // Marcos, 04/11): antes disso fica escondida, sem "Comeca em".
   const seriesComDados = series.map(sr => {
@@ -298,7 +309,7 @@ export default function DevocionaisScreen({ navigation, route }: { navigation?: 
               <Text style={styles.emptyTexto}>{t('devocionais.nenhumDevocional')}</Text>
             </View>
           ) : (
-            avulsos.map((dev, i) => (
+            avulsos.slice(0, limite).map((dev, i) => (
               <View key={dev.id} onLayout={e => {
                 const y = e.nativeEvent.layout.y;
                 posicoes.current[dev.id] = y;
@@ -319,6 +330,11 @@ export default function DevocionaisScreen({ navigation, route }: { navigation?: 
                 />
               </View>
             ))
+          )}
+          {avulsos.length > limite && (
+            <TouchableOpacity style={styles.verMais} onPress={() => setVisiveis(limite + 10)}>
+              <Text style={styles.navTexto}>{t('devocionais.verMais')}</Text>
+            </TouchableOpacity>
           )}
         </ScrollView>
       )}
@@ -357,6 +373,7 @@ const styles = StyleSheet.create({
   navSerie: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, paddingTop: 12, borderTopWidth: 0.5, borderTopColor: 'rgba(255,255,255,0.1)' },
   navBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(245,200,66,0.12)' },
   navTexto: { fontSize: 12, fontWeight: '700', color: '#F5C842' },
+  verMais: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999, backgroundColor: 'rgba(245,200,66,0.12)', marginTop: 2 },
   secao: { fontSize: 11, fontWeight: '800', color: '#F5C842', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, marginTop: 4 },
   serieIntro: { fontSize: 13, color: 'rgba(255,255,255,0.75)', lineHeight: 20, marginBottom: 16 },
   serieCard: { backgroundColor: '#0F4A47', borderRadius: 16, marginBottom: 14, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(245,200,66,0.35)' },

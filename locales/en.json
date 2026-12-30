@@ -159,6 +159,8 @@
     "removerSemPermissao": "Could not delete. You may not have permission, or the item was already removed."
   },
   "home": {
+    "marcarMeusDias": "Mark my dates",
+    "alertaDepois": "Later",
     "bemVindo": "Welcome back",
     "nomeIgreja": "Peniel Church",
     "versiculoDoDia": "Verse of the day",
@@ -516,6 +518,7 @@
     "tagExterno": "Other venue"
   },
   "devocionais": {
+    "verMais": "See more",
     "titulo": "Devotionals",
     "nenhumDevocional": "No devotionals published yet.",
     "geral": "Peniel Devotional",

@@ -159,6 +159,8 @@
     "removerSemPermissao": "Não foi possível apagar. Você pode não ter permissão para isso, ou o item já tinha sido removido."
   },
   "home": {
+    "marcarMeusDias": "Marcar meus dias",
+    "alertaDepois": "Depois",
     "bemVindo": "Bem-vindo de volta",
     "nomeIgreja": "Peniel Church",
     "versiculoDoDia": "Versículo do dia",
@@ -516,6 +518,7 @@
     "tagExterno": "Outro local"
   },
   "devocionais": {
+    "verMais": "Ver mais",
     "titulo": "Devocionais",
     "nenhumDevocional": "Nenhum devocional publicado ainda.",
     "geral": "Devocional Peniel",

@@ -589,9 +589,18 @@ function NovoDevocionalModal({ visible, onClose, onSaved }: {
       setAgendar(true); setDataAgendada('');
       return;
     }
-    supabase.from('devocional_series').select('*').eq('ativa', true).order('ordem', { ascending: true })
-      .then(({ data }) => setSeries((data as SerieDevocional[]) ?? []));
   }, [visible]);
+
+  // As séries acompanham o destino: da igreja ou do grupo escolhido.
+  useEffect(() => {
+    if (!visible) return;
+    let vivo = true;
+    setSerieId(null); setOrdem(''); setSeries([]);
+    const q = supabase.from('devocional_series').select('*').eq('ativa', true);
+    (grupo ? q.eq('grupo', grupo) : q.is('grupo', null)).order('ordem', { ascending: true })
+      .then(({ data }) => { if (vivo) setSeries((data as SerieDevocional[]) ?? []); });
+    return () => { vivo = false; };
+  }, [visible, grupo]);
 
   const escolherSerie = async (id: string | null) => {
     setSerieId(id);

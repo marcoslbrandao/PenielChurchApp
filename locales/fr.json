@@ -159,6 +159,8 @@
     "removerSemPermissao": "Suppression impossible. Vous n'avez peut-être pas l'autorisation, ou l'élément a déjà été supprimé."
   },
   "home": {
+    "marcarMeusDias": "Marquer mes jours",
+    "alertaDepois": "Plus tard",
     "bemVindo": "Bon retour",
     "nomeIgreja": "Peniel Church",
     "versiculoDoDia": "Verset du jour",
@@ -516,6 +518,7 @@
     "tagExterno": "Autre lieu"
   },
   "devocionais": {
+    "verMais": "Voir plus",
     "titulo": "Dévotions",
     "nenhumDevocional": "Aucune dévotion publiée pour le moment.",
     "geral": "Dévotion Peniel",

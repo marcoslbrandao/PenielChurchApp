@@ -14,6 +14,8 @@ import { abrirMaterial, removerMaterialDoDrive, sincronizarMateriais, iconeDoMat
 import { useCampoTraduzido } from '../lib/useTraducao';
 import BotaoCompartilharDevocional from '../components/BotaoCompartilharDevocional';
 import OuvirDevocional from '../components/OuvirDevocional';
+import { SeloSerieSobreFoto, SeloSerieLinha } from '../components/SeloSerie';
+import { useSerie } from '../lib/devocionalSeries';
 import { useAuth } from '../lib/useAuth';
 import GrupoAdminModal from '../components/GrupoAdminModal';
 import GrupoChatModal from '../components/GrupoChatModal';
@@ -101,6 +103,8 @@ type GrupoDevocional = {
   dataISO: string;
   // Nome da coluna de propósito: o Compartilhar lê `imagem_url` e manda a foto junto.
   imagem_url: string | null;
+  serie_id: string | null;
+  ordem_na_serie: number | null;
 };
 
 type GrupoShort = {
@@ -288,12 +292,19 @@ function GrupoDevocionalCard({ dev, cor, isOpen, onToggle, onEditar, onApagar }:
   const referencia = useCampoTraduzido(dev.referencia, 'devocionais', dev.id, 'referencia');
   const texto = useCampoTraduzido(dev.texto, 'devocionais', dev.id, 'texto');
   const dataLabel = formatDataDevocional(dev.dataISO, i18n.language);
+  const serie = useSerie(dev.serie_id);
   return (
     <View style={[s.devCard, isOpen && { borderColor: cor }]}>
       {!!dev.imagem_url && (
         <TouchableOpacity onPress={onToggle} activeOpacity={0.9}>
           <Image source={{ uri: dev.imagem_url }} style={s.devImagem} resizeMode="cover" />
+          {serie && <SeloSerieSobreFoto titulo={serie.tituloTraduzido} ordem={dev.ordem_na_serie} total={serie.total_devocionais} />}
         </TouchableOpacity>
+      )}
+      {!dev.imagem_url && serie && (
+        <View style={{ paddingHorizontal: 14, paddingTop: 12 }}>
+          <SeloSerieLinha titulo={serie.tituloTraduzido} ordem={dev.ordem_na_serie} total={serie.total_devocionais} />
+        </View>
       )}
       <TouchableOpacity style={s.devHeader} onPress={onToggle} activeOpacity={0.8}>
         <View style={[s.devIcon, { backgroundColor: cor + '18' }]}>
@@ -913,6 +924,7 @@ export default function GruposScreen() {
     setDevocionais((devData ?? []).map((d: any) => ({
       id: d.id, titulo: d.titulo, texto: d.texto, versiculo: d.versiculo,
       referencia: d.referencia, dataISO: d.data, imagem_url: d.imagem_url ?? null,
+      serie_id: d.serie_id ?? null, ordem_na_serie: d.ordem_na_serie ?? null,
     })));
     setShorts((shortsData ?? []) as GrupoShort[]);
     setArquivos((arquivosData ?? []) as GrupoArquivo[]);

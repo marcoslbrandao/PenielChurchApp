@@ -11,6 +11,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import { binarioTemSeletorDeArquivos, escolherArquivo, formatarTamanho, type ArquivoEscolhido } from '../lib/chatGeral';
+import { proximaOrdemDaSerie } from './DevocionaisAdmin';
+import type { SerieDevocional } from '../lib/devocionalSeries';
 import { enviarMaterialDoGrupo, MATERIAL_MAX_BYTES } from '../lib/materiaisDrive';
 
 type Secao = 'aviso' | 'encontro' | 'devocional' | 'short' | 'material';
@@ -105,7 +107,7 @@ export type EncontroParaEditar = {
 
 export type DevocionalParaEditar = {
   id: string; titulo: string; versiculo: string; referencia: string; texto: string;
-  imagem_url?: string | null;
+  imagem_url?: string | null; serie_id?: string | null; ordem_na_serie?: number | null;
 };
 
 type EncontroOpcao = { id: string; titulo: string; data: string };
@@ -149,6 +151,11 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
   // Local = escolhida agora (ainda não enviada); Url = a já publicada (edição).
   const [devImagemLocal, setDevImagemLocal] = useState<string | null>(null);
   const [devImagemUrl, setDevImagemUrl] = useState<string | null>(null);
+  // Série do grupo (30/12/2026): 'nova' = criar junto com este devocional.
+  const [devSeries, setDevSeries] = useState<SerieDevocional[]>([]);
+  const [devSerie, setDevSerie] = useState<string | null>(null);
+  const [devSerieNome, setDevSerieNome] = useState('');
+  const [devSerieTotal, setDevSerieTotal] = useState('');
 
   const [shortTitulo, setShortTitulo] = useState('');
   const [shortUrl, setShortUrl] = useState('');
@@ -193,6 +200,7 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
       setAvisoCtaTexto(''); setAvisoCtaUrl('');
       setDevTitulo(''); setDevVersiculo(''); setDevReferencia(''); setDevTexto('');
       setDevImagemLocal(null); setDevImagemUrl(null);
+      setDevSerie(null); setDevSerieNome(''); setDevSerieTotal('');
       setShortTitulo(''); setShortUrl(''); setShortPlataforma('youtube');
       setMaterialTitulo(''); setMaterialUrl(''); setMaterialEvento(null);
       setArqEscolhido(null); setArqTitulo(''); setArqProgresso(null);
@@ -250,7 +258,48 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
     setDevTexto(d.texto ?? '');
     setDevImagemLocal(null);
     setDevImagemUrl(d.imagem_url ?? null);
+    setDevSerie(d.serie_id ?? null);
   }, [visible, devocionalParaEditar?.id]);
+
+  const carregarSeries = async () => {
+    const { data } = await supabase.from('devocional_series').select('*')
+      .eq('grupo', grupo).eq('ativa', true).order('ordem', { ascending: false });
+    setDevSeries((data as SerieDevocional[]) ?? []);
+  };
+  useEffect(() => { if (visible) carregarSeries(); else setDevSeries([]); }, [visible, grupo]);
+
+  // Nome e total acompanham a série escolhida (dá para corrigir o nome aqui).
+  useEffect(() => {
+    const sr = devSeries.find(x => x.id === devSerie);
+    setDevSerieNome(sr?.titulo ?? '');
+    setDevSerieTotal(sr?.total_devocionais ? String(sr.total_devocionais) : '');
+  }, [devSerie, devSeries]);
+
+  // Cria a série nova (ou grava a correção do nome) e devolve o id e o número
+  // deste devocional nela.
+  const resolverSerie = async (): Promise<{ serie_id: string | null; ordem_na_serie: number | null }> => {
+    if (!devSerie) return { serie_id: null, ordem_na_serie: null };
+    const dados = { titulo: devSerieNome.trim(), total_devocionais: devSerieTotal ? Number(devSerieTotal) : null };
+    if (devSerie === 'nova') {
+      const ordem = Math.max(0, ...devSeries.map(x => x.ordem ?? 0)) + 1;
+      const { data, error } = await supabase.from('devocional_series')
+        .insert({ ...dados, grupo, ordem, ativa: true }).select('*').single();
+      if (error) throw error;
+      // Já fica escolhida: se o devocional falhar, tentar de novo não duplica a série.
+      setDevSeries(prev => [data as SerieDevocional, ...prev]);
+      setDevSerie(data.id);
+      return { serie_id: data.id, ordem_na_serie: 1 };
+    }
+    const atual = devSeries.find(x => x.id === devSerie);
+    if (atual && (atual.titulo !== dados.titulo || (atual.total_devocionais ?? null) !== dados.total_devocionais)) {
+      const { error } = await supabase.from('devocional_series').update(dados).eq('id', devSerie);
+      if (error) throw error;
+    }
+    if (devocionalParaEditar?.serie_id === devSerie) {
+      return { serie_id: devSerie, ordem_na_serie: devocionalParaEditar.ordem_na_serie ?? null };
+    }
+    return { serie_id: devSerie, ordem_na_serie: await proximaOrdemDaSerie(devSerie) };
+  };
 
   const publicarAviso = async () => {
     if (!avisoTitulo.trim() || !avisoTexto.trim()) { Alert.alert('Atenção', 'Preencha o título e o texto do aviso.'); return; }
@@ -272,6 +321,7 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
     if (!devTitulo.trim() || !devVersiculo.trim() || !devReferencia.trim() || !devTexto.trim()) {
       Alert.alert('Atenção', 'Preencha todos os campos do devocional.'); return;
     }
+    if (devSerie && !devSerieNome.trim()) { Alert.alert('Atenção', 'Dê um nome para a série.'); return; }
     setSaving(true);
     let imagemUrl = devImagemUrl;
     if (devImagemLocal) {
@@ -283,7 +333,16 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
         return;
       }
     }
+    let serie: { serie_id: string | null; ordem_na_serie: number | null };
+    try {
+      serie = await resolverSerie();
+    } catch (e: any) {
+      setSaving(false);
+      Alert.alert('Erro', `Não foi possível salvar a série. ${e?.message ?? ''}`.trim());
+      return;
+    }
     const campos = {
+      ...serie,
       titulo: devTitulo.trim(), versiculo: devVersiculo.trim(), referencia: devReferencia.trim(),
       texto: devTexto.trim(), imagem_url: imagemUrl,
     };
@@ -306,7 +365,8 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
     if (error) { Alert.alert('Erro', error.message); return; }
     Alert.alert('Publicado', `Devocional publicado pro grupo ${grupoNome}.`);
     setDevTitulo(''); setDevVersiculo(''); setDevReferencia(''); setDevTexto('');
-    setDevImagemLocal(null); setDevImagemUrl(null);
+    setDevImagemLocal(null); setDevImagemUrl(null); setDevSerie(null);
+    carregarSeries();
     onSaved?.();
   };
 
@@ -602,6 +662,35 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
                   <Field s={s} C={C} label="Versículo" value={devVersiculo} onChangeText={setDevVersiculo} placeholder='Ex: "Tudo posso naquele que me fortalece."' multiline height={70} />
                   <Field s={s} C={C} label="Referência" value={devReferencia} onChangeText={setDevReferencia} placeholder="Ex: Filipenses 4:13" />
                   <Field s={s} C={C} label="Reflexão" value={devTexto} onChangeText={setDevTexto} placeholder="Escreva a reflexão do devocional..." multiline height={110} />
+                  <View style={s.fieldWrap}>
+                    <Text style={s.fieldLabel}>Série (opcional)</Text>
+                    <View style={s.pillsRow}>
+                      {[{ id: null, titulo: 'Sem série' }, ...devSeries, { id: 'nova', titulo: '+ Nova série' }].map(op => {
+                        const ativo = devSerie === op.id;
+                        return (
+                          <TouchableOpacity
+                            key={op.id ?? 'sem'}
+                            style={[s.pill, ativo && { backgroundColor: cor, borderColor: cor }]}
+                            onPress={() => setDevSerie(op.id)}
+                          >
+                            <Text style={[s.pillText, ativo && { color: '#fff' }]}>{op.titulo}</Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </View>
+                  {!!devSerie && (
+                    <>
+                      <Field s={s} C={C} label="Nome da série" value={devSerieNome} onChangeText={setDevSerieNome} placeholder="Ex: Firmes na fé" />
+                      <Field
+                        s={s} C={C} label="Quantos devocionais terá (opcional)" value={devSerieTotal}
+                        onChangeText={v => setDevSerieTotal(v.replace(/\D/g, ''))} placeholder="Ex: 7" keyboardType="number-pad"
+                      />
+                    </>
+                  )}
+                  <Text style={s.hint}>
+                    Em "Ver todos", cada série vira um card com os seus devocionais em ordem. Os que não têm série ficam juntos em "Outros devocionais".
+                  </Text>
                   <SaveBtn s={s} cor={cor} saving={saving} onPress={publicarDevocional} label={devocionalParaEditar ? 'Salvar alterações' : 'Publicar devocional'} icon="book-outline" />
                 </>
               )}

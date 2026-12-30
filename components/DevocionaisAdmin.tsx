@@ -71,7 +71,8 @@ export default function DevocionaisAdmin({ recarregar }: { recarregar: number })
 
   const carregar = useCallback(async () => {
     const [s, a] = await Promise.all([
-      supabase.from('devocional_series').select('*').order('ordem', { ascending: true }),
+      // Só as da igreja: as dos grupos ficam no Admin do Grupo.
+      supabase.from('devocional_series').select('*').is('grupo', null).order('ordem', { ascending: true }),
       supabase.from('devocionais_agendados')
         .select('id, data, titulo, referencia, imagem_url, serie_id, ordem_na_serie, erro, grupo')
         .is('publicado_em', null).order('data', { ascending: true }),

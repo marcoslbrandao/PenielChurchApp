@@ -159,6 +159,8 @@
     "removerSemPermissao": "No se pudo eliminar. Puede que no tengas permiso o que el elemento ya se haya eliminado."
   },
   "home": {
+    "marcarMeusDias": "Marcar mis días",
+    "alertaDepois": "Después",
     "bemVindo": "Bienvenido de nuevo",
     "nomeIgreja": "Peniel Church",
     "versiculoDoDia": "Versículo del día",
@@ -516,6 +518,7 @@
     "tagExterno": "Otro lugar"
   },
   "devocionais": {
+    "verMais": "Ver más",
     "titulo": "Devocionales",
     "nenhumDevocional": "Aún no hay devocionales publicados.",
     "geral": "Devocional Peniel",

@@ -16,6 +16,8 @@ export type SerieDevocional = {
   ordem: number;
   ativa: boolean;
   total_devocionais?: number | null;
+  /** null = série da igreja; senão, série daquele grupo (30/12/2026). */
+  grupo?: string | null;
 };
 
 const cache = new Map<string, SerieDevocional>();

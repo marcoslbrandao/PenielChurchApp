@@ -170,10 +170,12 @@ export function destinoDaNotificacao(
  * sendo lido ali mesmo — devolve null e o card não fica tocável.
  */
 export function destinoDoAviso(
-  aviso: { grupo?: string | null; origem?: string | null; cta_url?: string | null; texto?: string | null },
+  aviso: { grupo?: string | null; origem?: string | null; cta_url?: string | null; texto?: string | null; publico?: string | null },
   acesso: { ehMembro: boolean; logado: boolean; ehAdmin?: boolean },
 ): Destino | null {
   if (aviso.cta_url) return { url: aviso.cta_url };
+  // Aviso só para os voluntários das escalas (30/12/2026): abre Escalas.
+  if (aviso.publico === 'escala') return destinoDaNotificacao({ type: 'escala' }, acesso);
   // Card "Novo devocional" do sininho (espelho geral): o `texto` e o titulo
   // do devocional, que a tela usa para abrir o devocional certo.
   if (aviso.origem === 'plano') return abaPrincipal('Biblia');

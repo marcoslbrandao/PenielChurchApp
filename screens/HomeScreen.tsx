@@ -10,6 +10,7 @@ import { intervaloDeDatas } from '../lib/datas';
 import { useAuth } from '../lib/useAuth';
 import { useNotifications } from '../lib/useNotifications';
 import { useAniversarioHoje } from '../lib/useAniversarioHoje';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getUltimaVisita, marcarComoVistoAgora, getIdsDispensados, dispensarAviso } from '../lib/notificacoesLidas';
 import { linhaCompartilharApp } from '../lib/appLinks';
 import { compartilharEvento, compartilharAviso } from '../lib/compartilharEvento';
@@ -78,7 +79,7 @@ function resolverLivroDoVersiculo(ref: string): { slug: string; capitulo: number
 
 // ─── Busca ────────────────────────────────────────────────────────────────────
 type AvisoResult = { id: string; titulo: string; texto: string; data: string; tipo: string;
-  cta_texto?: string | null; cta_url?: string | null; grupo?: string | null; origem?: string | null; fixo?: boolean | null; destaque_home?: boolean | null };
+  cta_texto?: string | null; cta_url?: string | null; grupo?: string | null; origem?: string | null; publico?: string | null; fixo?: boolean | null; destaque_home?: boolean | null };
 
 // Aviso fixo (26/12/2026): em destaque, ninguém fecha. Some ao sair do destaque.
 const avisoEstaFixo = (a: { fixo?: boolean | null; destaque_home?: boolean | null }) => !!a.fixo && !!a.destaque_home;
@@ -404,16 +405,35 @@ const eventosRecorrentes = [
 // Cada pessoa pode fechar no X: usa o MESMO mecanismo do sininho
 // (`dispensarAviso`), então fechar aqui também some de lá, e vice-versa —
 // é o mesmo aviso, não faria sentido ter dois estados de "já vi isso".
-type AvisoDestaque = { apenas_membros?: boolean | null; fixo?: boolean | null; destaque_home?: boolean | null; imagem_url?: string | null; id: string; titulo: string; texto: string; tipo: string;
+type AvisoDestaque = { publico?: string | null; apenas_membros?: boolean | null; fixo?: boolean | null; destaque_home?: boolean | null; imagem_url?: string | null; id: string; titulo: string; texto: string; tipo: string;
   cta_texto?: string | null; cta_url?: string | null };
 
-function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDispensar: () => void }) {
+function AvisoDestaqueCard({ aviso, onDispensar, onAbrir }: { aviso: AvisoDestaque; onDispensar: () => void; onAbrir?: () => void }) {
   const { t } = useTranslation();
   const { isDark } = useTheme();
   const C = useMemo(() => paletaHome(isDark), [isDark]);
   const styles = useMemo(() => buildStyles(C), [C]);
   const titulo = useCampoTraduzido(aviso.titulo, 'avisos', aviso.id, 'titulo');
   const texto = useCampoTraduzido(aviso.texto, 'avisos', aviso.id, 'texto');
+
+  // Aviso dos voluntários (30/12/2026): além do card, um alerta na tela, uma
+  // vez por aparelho. A espera deixa a tradução chegar.
+  const paraEscala = aviso.publico === 'escala' && !!onAbrir;
+  const alerta = useRef({ titulo, texto, onAbrir });
+  alerta.current = { titulo, texto, onAbrir };
+  useEffect(() => {
+    if (!paraEscala) return;
+    const chave = `@peniel_alerta_aviso_${aviso.id}`;
+    const espera = setTimeout(async () => {
+      if (await AsyncStorage.getItem(chave)) return;
+      await AsyncStorage.setItem(chave, '1');
+      Alert.alert(alerta.current.titulo, alerta.current.texto, [
+        { text: t('home.alertaDepois'), style: 'cancel' },
+        { text: t('home.marcarMeusDias'), onPress: () => alerta.current.onAbrir?.() },
+      ]);
+    }, 2000);
+    return () => clearTimeout(espera);
+  }, [aviso.id, paraEscala]);
 
   return (
     <View style={styles.avisoDestaqueCard}>
@@ -433,6 +453,12 @@ function AvisoDestaqueCard({ aviso, onDispensar }: { aviso: AvisoDestaque; onDis
       {!!texto && <Text style={styles.avisoDestaqueTexto}>{texto}</Text>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
         <BotaoAviso avisoId={aviso.id} texto={aviso.cta_texto} url={aviso.cta_url} cor="#E84B1A" />
+        {paraEscala && (
+          <TouchableOpacity style={[ba.botao, { backgroundColor: '#E84B1A' }]} activeOpacity={0.85} accessibilityRole="button" onPress={onAbrir}>
+            <Ionicons name="calendar" size={15} color="#fff" />
+            <Text style={ba.botaoTexto}>{t('home.marcarMeusDias')}</Text>
+          </TouchableOpacity>
+        )}
         {/* Compartilhar (26/12/2026): para quem não está no app. Aviso só
             para membros não sai daqui. */}
         {!aviso.apenas_membros && (
@@ -856,7 +882,7 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
       (async () => {
         const { data } = await supabase
           .from('avisos')
-          .select('id, titulo, texto, tipo, cta_texto, cta_url, imagem_url, fixo, destaque_home, apenas_membros')
+          .select('id, titulo, texto, tipo, cta_texto, cta_url, imagem_url, fixo, destaque_home, apenas_membros, publico')
           .eq('destaque_home', true)
           .limit(1)
           .maybeSingle();
@@ -1206,7 +1232,11 @@ export default function HomeScreen({ navigation, route }: { navigation?: any; ro
 
         {/* ── Aviso importante (marcado no Admin) ──────────────────────────── */}
         {avisoDestaque && (
-          <AvisoDestaqueCard aviso={avisoDestaque} onDispensar={dispensarAvisoDestaque} />
+          <AvisoDestaqueCard
+            aviso={avisoDestaque}
+            onDispensar={dispensarAvisoDestaque}
+            onAbrir={avisoDestaque.publico === 'escala' && ehMembro ? () => navigation?.navigate('Membros', { screen: 'Escalas' }) : undefined}
+          />
         )}
 
         {/* ── Ao vivo no topo durante o culto (pedido do Marcos, 23/10): quem

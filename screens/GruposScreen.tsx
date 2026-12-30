@@ -99,6 +99,8 @@ type GrupoDevocional = {
   versiculo: string;
   referencia: string;
   dataISO: string;
+  // Nome da coluna de propósito: o Compartilhar lê `imagem_url` e manda a foto junto.
+  imagem_url: string | null;
 };
 
 type GrupoShort = {
@@ -273,9 +275,9 @@ function GrupoEventoCard({ evento, tag, podeEditar, onEditar, onApagar, onNotifi
 
 // Card de devocional do grupo — título, referência, versículo e texto
 // traduzidos automaticamente pro idioma do app.
-function GrupoDevocionalCard({ dev, cor, isOpen, onToggle, onApagar }: {
+function GrupoDevocionalCard({ dev, cor, isOpen, onToggle, onEditar, onApagar }: {
   dev: GrupoDevocional; cor: string; isOpen: boolean; onToggle: () => void;
-  onApagar?: () => void;
+  onEditar?: () => void; onApagar?: () => void;
 }) {
   const { i18n } = useTranslation();
   const { isDark } = useTheme();
@@ -288,6 +290,11 @@ function GrupoDevocionalCard({ dev, cor, isOpen, onToggle, onApagar }: {
   const dataLabel = formatDataDevocional(dev.dataISO, i18n.language);
   return (
     <View style={[s.devCard, isOpen && { borderColor: cor }]}>
+      {!!dev.imagem_url && (
+        <TouchableOpacity onPress={onToggle} activeOpacity={0.9}>
+          <Image source={{ uri: dev.imagem_url }} style={s.devImagem} resizeMode="cover" />
+        </TouchableOpacity>
+      )}
       <TouchableOpacity style={s.devHeader} onPress={onToggle} activeOpacity={0.8}>
         <View style={[s.devIcon, { backgroundColor: cor + '18' }]}>
           <Ionicons name="book" size={16} color={cor} />
@@ -296,6 +303,11 @@ function GrupoDevocionalCard({ dev, cor, isOpen, onToggle, onApagar }: {
           <Text style={s.devTitulo}>{titulo}</Text>
           <Text style={s.devRef}>{referencia} · {dataLabel}</Text>
         </View>
+        {onEditar && (
+          <TouchableOpacity onPress={onEditar} hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}>
+            <Ionicons name="create-outline" size={17} color={C.textMuted} />
+          </TouchableOpacity>
+        )}
         {onApagar && (
           <TouchableOpacity onPress={onApagar} hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }} style={{ marginRight: 6 }}>
             <Ionicons name="trash-outline" size={15} color={C.textMuted} />
@@ -642,6 +654,7 @@ export default function GruposScreen() {
   const [shorts, setShorts] = useState<GrupoShort[]>([]);
   const [arquivos, setArquivos] = useState<GrupoArquivo[]>([]);
   const [encontroEditando, setEncontroEditando] = useState<GrupoEvento | null>(null);
+  const [devocionalEditando, setDevocionalEditando] = useState<GrupoDevocional | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -899,7 +912,7 @@ export default function GruposScreen() {
     });
     setDevocionais((devData ?? []).map((d: any) => ({
       id: d.id, titulo: d.titulo, texto: d.texto, versiculo: d.versiculo,
-      referencia: d.referencia, dataISO: d.data,
+      referencia: d.referencia, dataISO: d.data, imagem_url: d.imagem_url ?? null,
     })));
     setShorts((shortsData ?? []) as GrupoShort[]);
     setArquivos((arquivosData ?? []) as GrupoArquivo[]);
@@ -986,7 +999,7 @@ export default function GruposScreen() {
               style={[s.waBtn, { backgroundColor: 'rgba(255,255,255,0.15)', borderColor: 'rgba(255,255,255,0.3)' }]}
               // Limpa a edição pendente: sem isto, depois de corrigir um encontro
               // o botão de admin reabriria o modal no formulário daquele encontro.
-              onPress={() => { setEncontroEditando(null); setAdminModalVisible(true); }}
+              onPress={() => { setEncontroEditando(null); setDevocionalEditando(null); setAdminModalVisible(true); }}
             >
               <Ionicons name="megaphone-outline" size={16} color="#fff" />
             </TouchableOpacity>
@@ -1246,6 +1259,9 @@ export default function GruposScreen() {
                   cor={grupo.cor}
                   isOpen={expandedDev === devocionais[0].id}
                   onToggle={() => setExpandedDev(expandedDev === devocionais[0].id ? null : devocionais[0].id)}
+                  onEditar={souLiderDesteGrupo
+                    ? () => { setEncontroEditando(null); setDevocionalEditando(devocionais[0]); setAdminModalVisible(true); }
+                    : undefined}
                   onApagar={souLiderDesteGrupo
                     ? () => confirmarRemocao('devocionais', devocionais[0].id, devocionais[0].titulo)
                     : undefined}
@@ -1419,7 +1435,8 @@ export default function GruposScreen() {
           imagemUrl: encontroEditando.imagemUrl ?? null,
           naAgenda: !!encontroEditando.agendaId,
         }}
-        onClose={() => { setAdminModalVisible(false); setEncontroEditando(null); }}
+        devocionalParaEditar={devocionalEditando}
+        onClose={() => { setAdminModalVisible(false); setEncontroEditando(null); setDevocionalEditando(null); }}
         onSaved={() => fetchGrupoData(activeTab, temAcessoConteudo)}
       />
 
@@ -1547,6 +1564,7 @@ function buildS(C: Paleta) { return StyleSheet.create({
   eventoMetaText: { fontSize: 11, color: C.textMuted },
   // Devocionais
   devCard: { backgroundColor: C.surface, borderRadius: 14, marginBottom: 10, borderWidth: 1, borderColor: C.border, overflow: 'hidden' },
+  devImagem: { width: '100%', aspectRatio: 2, backgroundColor: C.border },
   devHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   devIcon: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   devTitulo: { fontSize: 14, fontWeight: '700', color: C.text },

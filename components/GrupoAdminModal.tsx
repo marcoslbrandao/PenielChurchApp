@@ -18,10 +18,13 @@ type Secao = 'aviso' | 'encontro' | 'devocional' | 'short' | 'material';
 // Capa do evento do grupo (10/12/2026): mesmo bucket público 'eventos' da
 // Agenda, na pasta do grupo (grupos/<grupo>/...). A regra do Storage deixa o
 // líder enviar só na pasta do PRÓPRIO grupo.
-async function escolherCapaDoEvento(): Promise<string | null> {
+//
+// Devocional do grupo (30/12/2026): mesma escolha de foto e mesma regra de
+// pasta, no bucket 'devocionais' (o mesmo dos devocionais do Admin).
+async function escolherImagem(): Promise<string | null> {
   const permissao = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permissao.granted) {
-    Alert.alert('Permissão necessária', 'Precisamos de acesso às suas fotos para escolher a imagem do evento.');
+    Alert.alert('Permissão necessária', 'Precisamos de acesso às suas fotos para escolher a imagem.');
     return null;
   }
   const r = await ImagePicker.launchImageLibraryAsync({
@@ -32,14 +35,14 @@ async function escolherCapaDoEvento(): Promise<string | null> {
   return r.assets[0].uri;
 }
 
-async function enviarCapaDoEvento(grupo: string, uriLocal: string): Promise<string> {
+async function enviarImagemDoGrupo(bucket: 'eventos' | 'devocionais', grupo: string, uriLocal: string): Promise<string> {
   const ext = (uriLocal.split('.').pop()?.toLowerCase() ?? 'jpg') === 'png' ? 'png' : 'jpg';
   const base64 = await FileSystem.readAsStringAsync(uriLocal, { encoding: FileSystem.EncodingType.Base64 });
   const caminho = `grupos/${grupo}/${Date.now()}.${ext}`;
-  const { error } = await supabase.storage.from('eventos')
+  const { error } = await supabase.storage.from(bucket)
     .upload(caminho, decode(base64), { contentType: ext === 'png' ? 'image/png' : 'image/jpeg', upsert: true });
   if (error) throw error;
-  return supabase.storage.from('eventos').getPublicUrl(caminho).data.publicUrl;
+  return supabase.storage.from(bucket).getPublicUrl(caminho).data.publicUrl;
 }
 
 // Material do grupo (05/12/2026): o líder escolhe o arquivo no celular e ele
@@ -100,6 +103,11 @@ export type EncontroParaEditar = {
   imagemUrl?: string | null; naAgenda?: boolean;
 };
 
+export type DevocionalParaEditar = {
+  id: string; titulo: string; versiculo: string; referencia: string; texto: string;
+  imagem_url?: string | null;
+};
+
 type EncontroOpcao = { id: string; titulo: string; data: string };
 
 // HH:MM -> 'HH:MM', devolvendo '' quando não é hora de verdade. Vazio é
@@ -112,7 +120,7 @@ function horaValida(txt: string): string {
   return `${String(h).padStart(2, '0')}:${m[2]}`;
 }
 
-export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClose, onSaved, encontroParaEditar }: {
+export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClose, onSaved, encontroParaEditar, devocionalParaEditar }: {
   visible: boolean;
   grupo: string;
   grupoNome: string;
@@ -123,6 +131,8 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
   // carregados e o botão vira "Salvar alterações". É o caminho de quem errou
   // a data e precisa consertar — antes só dava para apagar e refazer.
   encontroParaEditar?: EncontroParaEditar | null;
+  // Mesma ideia para o devocional já publicado: abre na aba Devocional.
+  devocionalParaEditar?: DevocionalParaEditar | null;
 }) {
   const [secao, setSecao] = useState<Secao>('aviso');
 
@@ -136,6 +146,9 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
   const [devVersiculo, setDevVersiculo] = useState('');
   const [devReferencia, setDevReferencia] = useState('');
   const [devTexto, setDevTexto] = useState('');
+  // Local = escolhida agora (ainda não enviada); Url = a já publicada (edição).
+  const [devImagemLocal, setDevImagemLocal] = useState<string | null>(null);
+  const [devImagemUrl, setDevImagemUrl] = useState<string | null>(null);
 
   const [shortTitulo, setShortTitulo] = useState('');
   const [shortUrl, setShortUrl] = useState('');
@@ -179,6 +192,7 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
       setAvisoTitulo(''); setAvisoTexto(''); setAvisoTipo('geral');
       setAvisoCtaTexto(''); setAvisoCtaUrl('');
       setDevTitulo(''); setDevVersiculo(''); setDevReferencia(''); setDevTexto('');
+      setDevImagemLocal(null); setDevImagemUrl(null);
       setShortTitulo(''); setShortUrl(''); setShortPlataforma('youtube');
       setMaterialTitulo(''); setMaterialUrl(''); setMaterialEvento(null);
       setArqEscolhido(null); setArqTitulo(''); setArqProgresso(null);
@@ -226,6 +240,18 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
     setEncNoChat(false);
   }, [visible, encontroParaEditar?.id]);
 
+  useEffect(() => {
+    if (!visible || !devocionalParaEditar) return;
+    const d = devocionalParaEditar;
+    setSecao('devocional');
+    setDevTitulo(d.titulo ?? '');
+    setDevVersiculo(d.versiculo ?? '');
+    setDevReferencia(d.referencia ?? '');
+    setDevTexto(d.texto ?? '');
+    setDevImagemLocal(null);
+    setDevImagemUrl(d.imagem_url ?? null);
+  }, [visible, devocionalParaEditar?.id]);
+
   const publicarAviso = async () => {
     if (!avisoTitulo.trim() || !avisoTexto.trim()) { Alert.alert('Atenção', 'Preencha o título e o texto do aviso.'); return; }
     setSaving(true);
@@ -247,14 +273,40 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
       Alert.alert('Atenção', 'Preencha todos os campos do devocional.'); return;
     }
     setSaving(true);
-    const { error } = await supabase.from('devocionais').insert({
+    let imagemUrl = devImagemUrl;
+    if (devImagemLocal) {
+      try {
+        imagemUrl = await enviarImagemDoGrupo('devocionais', grupo, devImagemLocal);
+      } catch (e: any) {
+        setSaving(false);
+        Alert.alert('Erro', `Não foi possível enviar a imagem. ${e?.message ?? ''}`.trim());
+        return;
+      }
+    }
+    const campos = {
       titulo: devTitulo.trim(), versiculo: devVersiculo.trim(), referencia: devReferencia.trim(),
-      texto: devTexto.trim(), autor: 'Peniel Church', data: new Date().toISOString(), grupo,
+      texto: devTexto.trim(), imagem_url: imagemUrl,
+    };
+    if (devocionalParaEditar) {
+      // Sem permissão, a RLS não dá erro: só não altera nada. Por isso o select.
+      const { data, error } = await supabase.from('devocionais')
+        .update(campos).eq('id', devocionalParaEditar.id).eq('grupo', grupo).select('id');
+      setSaving(false);
+      if (error || !data?.length) { Alert.alert('Erro', error?.message ?? 'Não foi possível salvar este devocional.'); return; }
+      Alert.alert('Salvo', 'Devocional atualizado. O grupo não recebe notificação de novo.');
+      onSaved?.();
+      onClose();
+      return;
+    }
+    // Sem imagem, o gatilho `devocional_define_imagem` escolhe uma foto pelo tema.
+    const { error } = await supabase.from('devocionais').insert({
+      ...campos, autor: 'Peniel Church', data: new Date().toISOString(), grupo,
     });
     setSaving(false);
     if (error) { Alert.alert('Erro', error.message); return; }
     Alert.alert('Publicado', `Devocional publicado pro grupo ${grupoNome}.`);
     setDevTitulo(''); setDevVersiculo(''); setDevReferencia(''); setDevTexto('');
+    setDevImagemLocal(null); setDevImagemUrl(null);
     onSaved?.();
   };
 
@@ -337,7 +389,7 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
     let imagemUrl = encImagemUrl;
     if (encImagemLocal) {
       try {
-        imagemUrl = await enviarCapaDoEvento(grupo, encImagemLocal);
+        imagemUrl = await enviarImagemDoGrupo('eventos', grupo, encImagemLocal);
       } catch (e: any) {
         setSaving(false);
         Alert.alert('Erro', `Não foi possível enviar a imagem. ${e?.message ?? ''}`.trim());
@@ -487,30 +539,10 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
                     </View>
                   </View>
                   <Field s={s} C={C} label="Título" value={encTitulo} onChangeText={setEncTitulo} placeholder="Ex: Café da manhã das mulheres" />
-                  <View style={s.fieldWrap}>
-                    <Text style={s.fieldLabel}>Imagem do evento (opcional)</Text>
-                    {(encImagemLocal || encImagemUrl) ? (
-                      <View>
-                        <Image source={{ uri: encImagemLocal ?? encImagemUrl! }} style={s.capaPreview} resizeMode="cover" />
-                        <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
-                          <TouchableOpacity onPress={async () => { const u = await escolherCapaDoEvento(); if (u) setEncImagemLocal(u); }}>
-                            <Text style={{ color: cor, fontWeight: '700' }}>Trocar imagem</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity onPress={() => { setEncImagemLocal(null); setEncImagemUrl(null); }}>
-                            <Text style={{ color: C.textMuted, fontWeight: '700' }}>Tirar imagem</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </View>
-                    ) : (
-                      <TouchableOpacity
-                        style={[s.capaBotao, { borderColor: cor }]}
-                        onPress={async () => { const u = await escolherCapaDoEvento(); if (u) setEncImagemLocal(u); }}
-                      >
-                        <Ionicons name="image-outline" size={20} color={cor} />
-                        <Text style={{ color: cor, fontWeight: '700' }}>Escolher imagem</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
+                  <CampoImagem
+                    s={s} C={C} cor={cor} label="Imagem do evento (opcional)" uri={encImagemLocal ?? encImagemUrl}
+                    onEscolher={setEncImagemLocal} onTirar={() => { setEncImagemLocal(null); setEncImagemUrl(null); }}
+                  />
                   <Field s={s} C={C} label="Data" value={encData} onChangeText={setEncData} placeholder="DD/MM/AAAA" keyboardType="numbers-and-punctuation" />
                   <Field s={s} C={C} label="Horário" value={encHorario} onChangeText={setEncHorario} placeholder="Ex: 10h às 12h" />
                   <Field
@@ -560,10 +592,17 @@ export default function GrupoAdminModal({ visible, grupo, grupoNome, cor, onClos
               {secao === 'devocional' && (
                 <>
                   <Field s={s} C={C} label="Título" value={devTitulo} onChangeText={setDevTitulo} placeholder="Ex: Confiando no tempo de Deus" />
+                  <CampoImagem
+                    s={s} C={C} cor={cor} label="Imagem do devocional (opcional)" uri={devImagemLocal ?? devImagemUrl}
+                    onEscolher={setDevImagemLocal} onTirar={() => { setDevImagemLocal(null); setDevImagemUrl(null); }}
+                    dica={devocionalParaEditar
+                      ? 'Formato ideal: deitada, 1600 × 800.'
+                      : 'Formato ideal: deitada, 1600 × 800. Sem imagem, o app escolhe uma foto pelo tema.'}
+                  />
                   <Field s={s} C={C} label="Versículo" value={devVersiculo} onChangeText={setDevVersiculo} placeholder='Ex: "Tudo posso naquele que me fortalece."' multiline height={70} />
                   <Field s={s} C={C} label="Referência" value={devReferencia} onChangeText={setDevReferencia} placeholder="Ex: Filipenses 4:13" />
                   <Field s={s} C={C} label="Reflexão" value={devTexto} onChangeText={setDevTexto} placeholder="Escreva a reflexão do devocional..." multiline height={110} />
-                  <SaveBtn s={s} cor={cor} saving={saving} onPress={publicarDevocional} label="Publicar devocional" icon="book-outline" />
+                  <SaveBtn s={s} cor={cor} saving={saving} onPress={publicarDevocional} label={devocionalParaEditar ? 'Salvar alterações' : 'Publicar devocional'} icon="book-outline" />
                 </>
               )}
 
@@ -698,6 +737,37 @@ function Field({ s, C, label, value, onChangeText, placeholder, multiline, heigh
         value={value} onChangeText={onChangeText} multiline={multiline} autoCapitalize={autoCapitalize}
         keyboardType={keyboardType}
       />
+    </View>
+  );
+}
+
+function CampoImagem({ s, C, cor, label, uri, onEscolher, onTirar, dica }: {
+  s: ReturnType<typeof buildStyles>; C: PaletaGrupoAdmin; cor: string; label: string;
+  uri: string | null; onEscolher: (uri: string) => void; onTirar: () => void; dica?: string;
+}) {
+  const escolher = async () => { const u = await escolherImagem(); if (u) onEscolher(u); };
+  return (
+    <View style={s.fieldWrap}>
+      <Text style={s.fieldLabel}>{label}</Text>
+      {uri ? (
+        <View>
+          <Image source={{ uri }} style={s.capaPreview} resizeMode="cover" />
+          <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+            <TouchableOpacity onPress={escolher}>
+              <Text style={{ color: cor, fontWeight: '700' }}>Trocar imagem</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={onTirar}>
+              <Text style={{ color: C.textMuted, fontWeight: '700' }}>Tirar imagem</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <TouchableOpacity style={[s.capaBotao, { borderColor: cor }]} onPress={escolher}>
+          <Ionicons name="image-outline" size={20} color={cor} />
+          <Text style={{ color: cor, fontWeight: '700' }}>Escolher imagem</Text>
+        </TouchableOpacity>
+      )}
+      {!!dica && <Text style={[s.hint, { marginTop: 8, marginBottom: 0 }]}>{dica}</Text>}
     </View>
   );
 }

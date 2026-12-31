@@ -1,14 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { LayoutChangeEvent } from 'react-native';
-import { View, Text, TouchableOpacity, StyleSheet, Alert, Linking, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, Linking, Animated, AppState } from 'react-native';
+import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Ionicons } from '@expo/vector-icons';
 import * as FileSystem from 'expo-file-system/legacy';
 import {
   useAudioRecorder, useAudioRecorderState, requestRecordingPermissionsAsync, setAudioModeAsync,
   createAudioPlayer, type AudioPlayer,
 } from 'expo-audio';
-import { OPCOES_GRAVACAO, AUDIO_MAX_SEGUNDOS, formatarTempo } from '../lib/chatAudio';
+import { OPCOES_GRAVACAO, AUDIO_MAX_SEGUNDOS, formatarTempo, esperarCarregar } from '../lib/chatAudio';
+import TrilhaAudio from './TrilhaAudio';
 import { aplicarSaida, alternarSaida, useSaidaAudio } from '../lib/saidaAudio';
+
+// Tela acesa enquanto grava (31/12/2026): o módulo já vem com o Expo; em
+// binário sem ele, não faz nada.
+const KeepAwake = requireOptionalNativeModule<{ activate(tag: string): Promise<void>; deactivate(tag: string): Promise<void> }>('ExpoKeepAwake');
+const TAG_TELA = 'peniel-gravador-audio';
 
 // Botão de microfone + barra de gravação dos chats (grupos, Banda, Igreja).
 //
@@ -24,6 +31,11 @@ import { aplicarSaida, alternarSaida, useSaidaAudio } from '../lib/saidaAudio';
 // Toque para começar, e não "segurar para gravar": segurar exige manter o dedo
 // parado por um minuto, e é o gesto que mais falha em quem tem menos
 // intimidade com o celular.
+//
+// INTERRUPÇÃO (31/12/2026, como no WhatsApp): ligação, botão de bloquear ou
+// troca de app param a gravação e a parte já gravada vai para a revisão — a
+// pessoa ouve, envia ou apaga. Sem isso, o expo-audio pausava o gravador e
+// retomava sozinho na volta, emendando os pedaços.
 //
 // SÓ MONTAR QUANDO `binarioPodeGravarAudio()`: o hook cria o gravador nativo
 // na montagem, e o pedido de microfone num binário sem a permissão fecha o app.
@@ -60,9 +72,14 @@ export default function GravadorAudio({
 
   // Níveis do microfone, de 0 a 1, um por leitura (~10 por segundo).
   const niveis = useRef<number[]>([]);
+  // Maior duração vista nesta gravação. Quando o sistema encerra o gravador,
+  // o status volta a 0 e a parte gravada pareceria "curta demais".
+  const duracaoVista = useRef(0);
+  const viuGravando = useRef(false);
   const [, setTique] = useState(0);
   useEffect(() => {
     if (fase !== 'gravando') return;
+    duracaoVista.current = Math.max(duracaoVista.current, estado.durationMillis);
     const db = estado.metering;
     // -55 dB ou menos é silêncio; 0 dB é o máximo. Piso de 0,08 para a
     // onda nunca sumir de vez (silêncio aparece como risquinho).
@@ -84,6 +101,12 @@ export default function GravadorAudio({
     ]));
     anim.start();
     return () => anim.stop();
+  }, [fase]);
+
+  useEffect(() => {
+    if (fase !== 'gravando' || !KeepAwake) return;
+    KeepAwake.activate(TAG_TELA).catch(() => {});
+    return () => { KeepAwake.deactivate(TAG_TELA).catch(() => {}); };
   }, [fase]);
 
   // Depois de gravar, devolve a saída escolhida (alto-falante ou ouvido).
@@ -119,6 +142,8 @@ export default function GravadorAudio({
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       niveis.current = [];
+      duracaoVista.current = 0;
+      viuGravando.current = false;
       recorder.record();
       setFase('gravando');
     } catch (e: any) {
@@ -133,6 +158,7 @@ export default function GravadorAudio({
   const pararGravador = async (): Promise<{ uri: string; duracao: number } | null> => {
     let duracao = estado.durationMillis;
     try { duracao = recorder.getStatus().durationMillis || duracao; } catch { /* segue */ }
+    duracao = Math.max(duracao, duracaoVista.current);
     try { await recorder.stop(); } catch { /* já parado */ }
     devolverSaidaDeSom();
     let uri: string | null = null;
@@ -176,8 +202,25 @@ export default function GravadorAudio({
     if (fase === 'gravando' && estado.durationMillis >= AUDIO_MAX_SEGUNDOS * 1000) pararParaOuvir();
   }, [fase, estado.durationMillis]);
 
+  // Interrompido: o app saiu da frente (ligação atendida, tela bloqueada, outro
+  // app) ou o sistema parou o microfone (ligação tocando no iPhone).
+  // 'inactive' não conta: é só a central de notificações por cima.
+  const pararRef = useRef(pararParaOuvir);
+  pararRef.current = pararParaOuvir;
+  useEffect(() => {
+    if (fase !== 'gravando') return;
+    if (AppState.currentState === 'background') { pararRef.current(); return; }
+    const sub = AppState.addEventListener('change', e => { if (e === 'background') pararRef.current(); });
+    return () => sub.remove();
+  }, [fase]);
+  useEffect(() => {
+    if (fase !== 'gravando') return;
+    if (estado.isRecording) viuGravando.current = true;
+    else if (viuGravando.current) pararRef.current();
+  }, [fase, estado.isRecording]);
+
   // ── Revisar ───────────────────────────────────────────────────────────────
-  const alternarOuvir = async () => {
+  const alternarOuvir = async (de = 0) => {
     const g = gravacao.current;
     if (!g) return;
     const p = playerRef.current;
@@ -191,23 +234,46 @@ export default function GravadorAudio({
       playerRef.current = novo;
       novo.addListener('playbackStatusUpdate', st => {
         if (playerRef.current !== novo) return;
-        setPosicao(st.currentTime);
+        if (!arrastando.current) setPosicao(st.currentTime);
+        if (st.isLoaded) setTocando(st.playing);
         if (st.didJustFinish) {
           setTocando(false);
           setPosicao(0);
           try { novo.seekTo(0); novo.pause(); } catch { /* segue */ }
         }
       });
+      if (de > 0) {
+        await esperarCarregar(novo);
+        if (playerRef.current !== novo) return;
+        await novo.seekTo(de);
+        arrastando.current = false;
+        if (playerRef.current !== novo) return;
+      }
       novo.play();
       setTocando(true);
     } catch {
+      arrastando.current = false;
       soltarPlayer();
       Alert.alert('Não foi possível tocar', 'Tente de novo.');
     }
   };
 
+  // Trilha: voltar ou adiantar com o dedo. Sem player ainda, começa a tocar dali.
+  const arrastando = useRef(false);
+  const irPara = async (fracao: number) => {
+    const dur = (gravacao.current?.duracao ?? 0) / 1000;
+    const alvo = Math.max(0, Math.min(fracao * dur, dur - 0.3));
+    arrastando.current = true;
+    setPosicao(alvo);
+    const p = playerRef.current;
+    if (!p) { await alternarOuvir(alvo); arrastando.current = false; return; }
+    try { await p.seekTo(alvo); } catch { /* player solto */ }
+    arrastando.current = false;
+  };
+
   const apagarRevisao = () => {
     soltarPlayer();
+    setPosicao(0);
     if (gravacao.current) apagarArquivo(gravacao.current.uri);
     gravacao.current = null;
     setFase('parado');
@@ -294,13 +360,28 @@ export default function GravadorAudio({
       <TouchableOpacity onPress={apagarRevisao} hitSlop={8} style={st.lixeira} accessibilityLabel="Apagar gravação">
         <Ionicons name="trash" size={18} color="#E53935" />
       </TouchableOpacity>
-      <TouchableOpacity onPress={alternarOuvir} hitSlop={8} accessibilityLabel={tocando ? 'Pausar' : 'Ouvir gravação'}>
+      <TouchableOpacity onPress={() => alternarOuvir()} hitSlop={8} accessibilityLabel={tocando ? 'Pausar' : 'Ouvir gravação'}>
         <Ionicons name={tocando ? 'pause' : 'play'} size={24} color={cor} />
       </TouchableOpacity>
-      <Onda niveis={niveis.current} cor={cor} corApagada={corTexto} progresso={tocando || posicao > 0 ? progresso : 0} />
-      <Text style={[st.tempoPequeno, { color: corTexto }]}>
-        {formatarTempo(tocando || posicao > 0 ? posicao : total)}
-      </Text>
+      {/* Onda em cima; embaixo, a trilha para voltar ou adiantar. */}
+      <View style={st.revisaoMeio}>
+        <View style={st.ondaLinha}>
+          <Onda niveis={niveis.current} cor={cor} corApagada={corTexto} progresso={progresso} />
+        </View>
+        <TrilhaAudio
+          progresso={progresso}
+          corTrilho={corTexto + '40'}
+          corProgresso={cor}
+          ativa={total > 0}
+          onArrastar={f => { arrastando.current = true; setPosicao(f * total); }}
+          onSoltar={irPara}
+          onCancelar={() => { arrastando.current = false; }}
+        />
+        <View style={st.tempos}>
+          <Text style={[st.tempoPequeno, { color: corTexto }]}>{formatarTempo(posicao)}</Text>
+          <Text style={[st.tempoPequeno, { color: corTexto }]}>{formatarTempo(total)}</Text>
+        </View>
+      </View>
       {tocando ? (
         // Enquanto toca, o lugar do "regravar" vira alto-falante ↔ ouvido.
         <TouchableOpacity onPress={alternarSaida} hitSlop={8} accessibilityLabel={saida === 'ouvido' ? 'Ouvir no alto-falante' : 'Ouvir no ouvido'}>
@@ -383,7 +464,9 @@ const st = StyleSheet.create({
   lixeira: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(229,57,53,0.14)', alignItems: 'center', justifyContent: 'center' },
   onda: { flex: 1, height: ALTURA, flexDirection: 'row', alignItems: 'center', overflow: 'hidden' },
   meio: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  revisaoMeio: { flex: 1, gap: 4 },
+  revisaoMeio: { flex: 1 },
+  ondaLinha: { flexDirection: 'row', paddingHorizontal: 7 },
+  tempos: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 7, marginTop: -5 },
   ponto: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#E53935' },
   tempo: { fontSize: 14, fontWeight: '700', fontVariant: ['tabular-nums'] },
   tempoPequeno: { fontSize: 11, fontVariant: ['tabular-nums'] },

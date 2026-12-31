@@ -93,6 +93,12 @@ export async function duracaoDoAudio(uri: string): Promise<number | null> {
   }
 }
 
+/** Espera o player carregar (até 8 s). Pular para um ponto antes disso não funciona. */
+export async function esperarCarregar(p: AudioPlayer): Promise<void> {
+  const inicio = Date.now();
+  while (!p.isLoaded && Date.now() - inicio < 8000) await new Promise(r => setTimeout(r, 80));
+}
+
 export function formatarTempo(segundos: number): string {
   const s = Math.max(0, Math.floor(segundos));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;

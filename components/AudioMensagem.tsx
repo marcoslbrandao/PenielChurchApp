@@ -3,7 +3,8 @@ import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { aplicarSaida, alternarSaida, useSaidaAudio, sensorDeProximidade } from '../lib/saidaAudio';
-import { urlDoAudio, formatarTempo } from '../lib/chatAudio';
+import { urlDoAudio, formatarTempo, esperarCarregar } from '../lib/chatAudio';
+import TrilhaAudio from './TrilhaAudio';
 import { playerDoChat, guardarPlayerDoChat, ehOPlayerAtual, pararAudioDoChat } from '../lib/audioDoChat';
 
 // Velocidade do áudio (01/12/2026, como no WhatsApp): 1× → 1,5× → 2×. Fica
@@ -12,7 +13,8 @@ const VELOCIDADES = [1, 1.5, 2] as const;
 let velocidadeAtual: number = 1;
 const rotuloVelocidade = (v: number) => (v === 1.5 ? '1,5×' : `${v}×`);
 
-// Bolha de mensagem de voz: play/pausa, barra de progresso e tempo.
+// Bolha de mensagem de voz: play/pausa, trilha que se arrasta com o dedo para
+// voltar ou adiantar (31/12/2026) e, embaixo dela, tempo, velocidade e saída.
 //
 // Um áudio por vez no chat inteiro: quem controla é o pai, pelo `ativo`.
 // Tocar outro áudio desliga este (ativo vira false → pausa e solta o player).
@@ -45,6 +47,8 @@ export default function AudioMensagem({
   const [atual, setAtual] = useState(() => { try { return playerRef.current?.currentTime ?? 0; } catch { return 0; } });
   const [total, setTotal] = useState((duracaoMs ?? 0) / 1000);
   const [erro, setErro] = useState(false);
+  // Com o dedo na trilha, o tempo do player não mexe a bolinha.
+  const arrastando = useRef(false);
   const saida = useSaidaAudio();
   const [veloc, setVeloc] = useState(velocidadeAtual);
 
@@ -75,7 +79,7 @@ export default function AudioMensagem({
     assinatura.current = novo.addListener('playbackStatusUpdate', st => {
       if (playerRef.current !== novo || !ehOPlayerAtual(novo)) return;
       if (st.duration > 0) setTotal(st.duration);
-      setAtual(st.currentTime);
+      if (!arrastando.current) setAtual(st.currentTime);
       // Só depois de carregar: antes disso `playing` é false e o ícone piscaria.
       if (st.isLoaded) { setCarregando(false); setTocando(st.playing); }
       if (st.didJustFinish) {
@@ -108,7 +112,7 @@ export default function AudioMensagem({
   // Desmontar a bolha NÃO para o áudio (só larga a assinatura).
   useEffect(() => () => desassinar(), []);
 
-  const alternar = async () => {
+  const alternar = async (de = 0) => {
     const p = playerRef.current;
     if (p) {
       if (p.playing) { p.pause(); setTocando(false); } else { p.play(); setTocando(true); }
@@ -129,6 +133,13 @@ export default function AudioMensagem({
       guardarPlayerDoChat(caminho, novo);
       playerRef.current = novo;
       assinar(novo);
+      if (de > 0) {
+        await esperarCarregar(novo);
+        if (playerRef.current !== novo) return;
+        await novo.seekTo(de);
+        arrastando.current = false;
+        if (playerRef.current !== novo) return;
+      }
       novo.play();
       aplicarVelocidade(novo, velocidadeAtual);
       setVeloc(velocidadeAtual);
@@ -140,13 +151,25 @@ export default function AudioMensagem({
     }
   };
 
+  // Trilha: soltou o dedo, vai para o ponto. Tocando, segue dali; pausado,
+  // espera o play; ainda não carregado, começa a tocar dali.
+  const irPara = async (fracao: number) => {
+    const alvo = Math.max(0, Math.min(fracao * total, total - 0.3));
+    arrastando.current = true;
+    setAtual(alvo);
+    const p = playerRef.current;
+    if (!p) { await alternar(alvo); arrastando.current = false; return; }
+    try { await p.seekTo(alvo); } catch { /* player solto */ }
+    arrastando.current = false;
+  };
+
   const progresso = total > 0 ? Math.min(1, atual / total) : 0;
   const icone = erro ? 'alert-circle' : tocando ? 'pause' : 'play';
 
   return (
     <TouchableOpacity
       style={st.linha}
-      onPress={alternar}
+      onPress={() => alternar(playerRef.current ? 0 : atual)}
       onLongPress={onLongPress}
       activeOpacity={0.7}
       accessibilityRole="button"
@@ -157,47 +180,56 @@ export default function AudioMensagem({
           ? <ActivityIndicator size="small" color={corTexto} />
           : <Ionicons name={icone} size={18} color={corTexto} style={icone === 'play' ? { marginLeft: 2 } : undefined} />}
       </View>
-      <View style={{ flex: 1, gap: 5 }}>
-        <View style={[st.trilho, { backgroundColor: corTrilho }]}>
-          <View style={[st.progresso, { width: `${progresso * 100}%`, backgroundColor: corProgresso }]} />
+      <View style={{ flex: 1 }}>
+        <TrilhaAudio
+          progresso={progresso}
+          corTrilho={corTrilho}
+          corProgresso={corProgresso}
+          ativa={total > 0}
+          onArrastar={f => { arrastando.current = true; setAtual(f * total); }}
+          onSoltar={irPara}
+          onCancelar={() => { arrastando.current = false; }}
+          onLongPress={onLongPress}
+        />
+        <View style={st.rodape}>
+          <Text style={[st.tempo, { color: corTexto }]}>
+            {erro ? 'Não foi possível tocar. Toque para tentar de novo.'
+              : tocando || atual > 0 ? `${formatarTempo(atual)} / ${formatarTempo(total)}` : formatarTempo(total)}
+          </Text>
+          {(tocando || atual > 0) && (
+            <TouchableOpacity
+              onPress={trocarVelocidade}
+              hitSlop={8}
+              style={[st.veloc, { borderColor: corTexto }]}
+              accessibilityLabel={`Velocidade ${rotuloVelocidade(veloc)}`}
+            >
+              <Text style={[st.velocTexto, { color: corTexto }]}>{rotuloVelocidade(veloc)}</Text>
+            </TouchableOpacity>
+          )}
+          {tocando && (
+            // Alto-falante ↔ ouvido, enquanto toca (como no WhatsApp).
+            <TouchableOpacity
+              onPress={alternarSaida}
+              hitSlop={8}
+              style={[st.saida, { borderColor: corTexto }]}
+              accessibilityLabel={saida === 'ouvido' ? 'Ouvir no alto-falante' : 'Ouvir no ouvido'}
+            >
+              <Ionicons name={saida === 'ouvido' ? 'ear' : 'volume-high'} size={14} color={corTexto} />
+            </TouchableOpacity>
+          )}
         </View>
-        <Text style={[st.tempo, { color: corTexto }]}>
-          {erro ? 'Não foi possível tocar. Toque para tentar de novo.'
-            : formatarTempo(tocando || atual > 0 ? atual : total)}
-        </Text>
       </View>
-      {(tocando || atual > 0) && (
-        <TouchableOpacity
-          onPress={trocarVelocidade}
-          hitSlop={8}
-          style={[st.veloc, { borderColor: corTexto }]}
-          accessibilityLabel={`Velocidade ${rotuloVelocidade(veloc)}`}
-        >
-          <Text style={[st.velocTexto, { color: corTexto }]}>{rotuloVelocidade(veloc)}</Text>
-        </TouchableOpacity>
-      )}
-      {tocando && (
-        // Alto-falante ↔ ouvido, enquanto toca (como no WhatsApp).
-        <TouchableOpacity
-          onPress={alternarSaida}
-          hitSlop={10}
-          style={[st.saida, { borderColor: corTexto }]}
-          accessibilityLabel={saida === 'ouvido' ? 'Ouvir no alto-falante' : 'Ouvir no ouvido'}
-        >
-          <Ionicons name={saida === 'ouvido' ? 'ear' : 'volume-high'} size={15} color={corTexto} />
-        </TouchableOpacity>
-      )}
     </TouchableOpacity>
   );
 }
 
 const st = StyleSheet.create({
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200, paddingVertical: 2 },
+  linha: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 250, paddingVertical: 2 },
   botao: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
-  trilho: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  progresso: { height: 4, borderRadius: 2 },
-  tempo: { fontSize: 11, fontVariant: ['tabular-nums'] },
+  // Altura fixa: a bolha não muda de tamanho quando os botões aparecem.
+  rodape: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 26, paddingLeft: 7 },
+  tempo: { flex: 1, fontSize: 11, fontVariant: ['tabular-nums'] },
   veloc: { minWidth: 38, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6, opacity: 0.9 },
   velocTexto: { fontSize: 11.5, fontWeight: '800' },
-  saida: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', opacity: 0.85 },
+  saida: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center', opacity: 0.85 },
 });

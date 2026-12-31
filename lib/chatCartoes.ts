@@ -165,7 +165,7 @@ export async function desfavoritar(mensagemId: string, userId: string): Promise<
 
 // ── Apagar só para mim ──────────────────────────────────────────────────────
 export async function idsOcultos(): Promise<Set<string>> {
-  const { data } = await supabase.from('chat_ocultas').select('mensagem_id').limit(5000);
+  const { data } = await supabase.from('chat_ocultas').select('mensagem_id').order('created_at', { ascending: false }).limit(5000);
   return new Set(((data ?? []) as { mensagem_id: string }[]).map(o => o.mensagem_id));
 }
 

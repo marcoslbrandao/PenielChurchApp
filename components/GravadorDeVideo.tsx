@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { useGravacaoComLigacao } from '../lib/gravacaoVideo';
 
 // Tela sempre acesa enquanto a câmera está aberta (04/12/2026): se a tela
 // apagar no meio, a gravação para. Usa o módulo nativo do expo-keep-awake (já
@@ -64,6 +65,9 @@ export default function GravadorDeVideo({ visivel, maxSegundos, onFechar, onGrav
     return () => clearInterval(id);
   }, [gravando]);
 
+  // Ligação tocando não para; atendida, para e aproveita a parte gravada.
+  const fim = useGravacaoComLigacao(visivel, gravando, () => { camera.current?.stopRecording(); });
+
   const gravar = async () => {
     if (!camera.current || !pronta) return;
     inicio.current = Date.now();
@@ -75,7 +79,7 @@ export default function GravadorDeVideo({ visivel, maxSegundos, onFechar, onGrav
         // No iPhone o bitrate só vale com o codec informado.
         ...(Platform.OS === 'ios' ? { codec: 'avc1' as const } : {}),
       });
-      const duracao = Math.round((Date.now() - inicio.current) / 1000);
+      const duracao = Math.round((fim() - inicio.current) / 1000);
       setGravando(false);
       if (r?.uri) onGravado({ uri: r.uri, duracao });
     } catch (e: any) {

@@ -509,12 +509,25 @@ export function MidiaDoChatModal({ visivel, fonte, cor, C, onFechar, onIrPara }:
   useEffect(() => {
     if (!visivel) return;
     setMsgs(null);
-    let q = supabase.from(fonte.tabela).select('*');
-    if (fonte.grupo) q = q.eq('grupo', fonte.grupo);
-    if (fonte.conversa) q = q.eq('conversa_id', fonte.conversa);
-    q.order('created_at', { ascending: false }).limit(800).then(({ data }) => {
-      setMsgs(((data ?? []) as any[]).map(r => deLinha(fonte, r)));
+    let vivo = true;
+    const consulta = () => {
+      let q = supabase.from(fonte.tabela).select('*');
+      if (fonte.grupo) q = q.eq('grupo', fonte.grupo);
+      if (fonte.conversa) q = q.eq('conversa_id', fonte.conversa);
+      return q.order('created_at', { ascending: false }).limit(1000);
+    };
+    // Só o que interessa às abas (31/12/2026): com o histórico completo, as
+    // últimas mensagens de texto não podem empurrar as fotos para fora.
+    Promise.all([
+      consulta().not('midia_path', 'is', null),
+      consulta().ilike('texto', '%http%'),
+    ]).then(([arquivos, comLink]) => {
+      if (!vivo) return;
+      const mapa = new Map<string, MensagemGeral>();
+      for (const r of [...(arquivos.data ?? []), ...(comLink.data ?? [])] as any[]) mapa.set(r.id, deLinha(fonte, r));
+      setMsgs([...mapa.values()].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
     });
+    return () => { vivo = false; };
   }, [visivel, fonte]);
 
   const midia = useMemo(() => (msgs ?? []).filter(m => (m.tipo === 'imagem' || m.tipo === 'video') && !!m.midia_path), [msgs]);

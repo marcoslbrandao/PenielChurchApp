@@ -4,7 +4,7 @@
 // conversas privadas entre membros, num lugar só, como no WhatsApp.
 //
 // Regras (todas garantidas no banco — migração 20261111220000):
-// • Só membros. Mensagens somem em 15 dias.
+// • Só membros. Mensagens guardadas sem prazo (31/12/2026).
 // • Adulto ↔ menor de 18: conversa protegida (4 meses, sem envio 22h–7h,
 //   supervisores de proteção podem ler com motivo, responsáveis veem com quem
 //   o filho conversa). Para abrir uma conversa, a pessoa precisa ter a data

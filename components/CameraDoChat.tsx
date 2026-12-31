@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
 import { requireOptionalNativeModule } from 'expo-modules-core';
+import { useGravacaoComLigacao } from '../lib/gravacaoVideo';
 
 const KeepAwake = requireOptionalNativeModule<{ activate(tag: string): Promise<void>; deactivate(tag: string): Promise<void> }>('ExpoKeepAwake');
 const TAG_TELA = 'peniel-camera-chat';
@@ -73,6 +74,9 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
     return () => clearInterval(id);
   }, [gravando]);
 
+  // Ligação tocando não para; atendida, para e a parte gravada vai para a prévia.
+  const fim = useGravacaoComLigacao(visivel, gravando, () => { segurando.current = false; camera.current?.stopRecording(); });
+
   const aoFicarPronta = () => {
     setPronta(true);
     const f = esperandoPronta.current;
@@ -105,7 +109,7 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
           maxDuration: maxSegundos,
           ...(Platform.OS === 'ios' ? { codec: 'avc1' as const } : {}),
         });
-        const duracaoMs = Date.now() - inicio.current;
+        const duracaoMs = fim() - inicio.current;
         setGravando(false);
         setModo('picture');
         if (r?.uri && duracaoMs > 600) setPrevia({ tipo: 'video', uri: r.uri, duracaoMs });

@@ -4,7 +4,8 @@
 // PRIVADO `chat-geral`, caminho `<autor>/<uuid>.<ext>`. Quem não é membro não
 // consegue nem a URL assinada (policy do Storage usa `is_membro()`).
 //
-// Guardado por 15 dias: o cron `limpar-chat-geral` apaga as mensagens e a
+// Guardado sem prazo desde 31/12/2026 (cada um pode limpar o próprio lado:
+// lib/limpezaDosChats.ts). Quando uma mensagem é apagada para todos, a
 // Edge Function `limpar-audios-chat` apaga os arquivos que ficaram órfãos.
 import * as FileSystem from 'expo-file-system/legacy';
 import { decode } from 'base64-arraybuffer';

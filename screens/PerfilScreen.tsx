@@ -24,6 +24,7 @@ import { useTheme, ThemeMode } from '../lib/theme';
 import { pushEstaAtivo, definirPush, removerTokenDesteAparelho, ativarNotificacoesComAjuda } from '../lib/useNotifications';
 import RegrasDoChat from '../components/RegrasDoChat';
 import BloqueadosModal from '../components/BloqueadosModal';
+import { lerLimpeza, salvarLimpeza, type Limpeza } from '../lib/limpezaDosChats';
 import { LeitorModal, versaoPadraoDoIdioma } from './BibleScreen';
 import { livrosAT, livrosNT, type Livro } from '../lib/bibliaLivros';
 import { segmentarReferencias } from '../lib/referenciasBiblicas';
@@ -867,6 +868,66 @@ function ThemeModePickerModal({ visible, onClose }: { visible: boolean; onClose:
   );
 }
 
+// ─── Meus chats: limpeza automática (31/12/2026) ─────────────────────────────
+// Tudo fica guardado no arquivo da igreja; aqui a pessoa escolhe limpar só o
+// lado dela. O texto diz isso com todas as letras: ninguém pode achar que
+// apagou de vez.
+const rotuloDaLimpeza = (t: (k: string) => string, v: Limpeza) =>
+  t(v === 7 ? 'limpezaChats.d7' : v === 15 ? 'limpezaChats.d15' : v === 30 ? 'limpezaChats.d30' : 'limpezaChats.desligada');
+
+function MeusChatsModal({ visible, valor, onClose, onEscolher }: {
+  visible: boolean; valor: Limpeza | undefined; onClose: () => void; onEscolher: (v: Limpeza) => Promise<void>;
+}) {
+  const { t } = useTranslation();
+  const { isDark } = useTheme();
+  const C = useMemo(() => paleta(isDark), [isDark]);
+  const lang = useMemo(() => buildLang(C), [C]);
+  const [salvando, setSalvando] = useState<Limpeza | undefined>(undefined);
+  const ocupado = salvando !== undefined;
+  const gravar = async (v: Limpeza) => { setSalvando(v); await onEscolher(v); setSalvando(undefined); };
+  const escolher = (v: Limpeza) => {
+    if (ocupado || v === valor) return;
+    if (v === null) { gravar(v); return; }
+    Alert.alert(t('limpezaChats.confirmarTitulo', { prazo: rotuloDaLimpeza(t, v) }), t('limpezaChats.confirmarTexto'), [
+      { text: t('common.cancelar'), style: 'cancel' },
+      { text: t('limpezaChats.ligar'), onPress: () => gravar(v) },
+    ]);
+  };
+  const opcoes: Limpeza[] = [null, 7, 15, 30];
+
+  return (
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+      <View style={lang.overlay}>
+        <View style={lang.sheet}>
+          <View style={[lang.header, { marginBottom: 6 }]}>
+            <Text style={lang.title}>{t('limpezaChats.titulo')}</Text>
+            <TouchableOpacity onPress={onClose} hitSlop={10}>
+              <Ionicons name="close" size={22} color={C.textMuted} />
+            </TouchableOpacity>
+          </View>
+          <Text style={{ fontSize: 14, lineHeight: 20, color: C.textMuted, marginBottom: 14 }}>{t('limpezaChats.explicacao')}</Text>
+          {opcoes.map(op => {
+            const ativa = valor === op;
+            return (
+              <TouchableOpacity key={String(op)} style={[lang.opcao, ativa && lang.opcaoAtiva]} disabled={ocupado}
+                onPress={() => escolher(op)} accessibilityRole="radio" accessibilityState={{ checked: ativa }}>
+                <Ionicons name={ativa ? 'radio-button-on' : 'radio-button-off'} size={22} color={ativa ? C.accent : C.textMuted} />
+                <Text style={[lang.opcaoTexto, ativa && lang.opcaoTextoAtiva]}>{rotuloDaLimpeza(t, op)}</Text>
+                {ocupado && salvando === op ? <ActivityIndicator color={C.accent} />
+                  : op === null ? <Text style={{ fontSize: 12.5, color: C.textMuted }}>{t('limpezaChats.guardaTudo')}</Text> : null}
+              </TouchableOpacity>
+            );
+          })}
+          <View style={{ flexDirection: 'row', gap: 10, backgroundColor: C.surfaceAlt, borderRadius: 12, padding: 12, marginTop: 10 }}>
+            <Ionicons name="archive-outline" size={18} color={C.accent} />
+            <Text style={{ flex: 1, fontSize: 13, lineHeight: 19, color: C.text }}>{t('limpezaChats.nota')}</Text>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
 // ─── Excluir Conta ────────────────────────────────────────────────────────────
 // Exigido pela App Store (Guideline 5.1.1(v)): apps com criação de conta
 // precisam oferecer exclusão de conta dentro do próprio app. Dupla
@@ -1115,6 +1176,19 @@ export default function ProfileScreen() {
     }
   };
 
+  // Limpeza automática dos chats, só do meu lado (31/12/2026).
+  const [limpeza, setLimpeza] = useState<Limpeza | undefined>(undefined);
+  const [meusChatsVisivel, setMeusChatsVisivel] = useState(false);
+  useEffect(() => {
+    if (!user?.id) { setLimpeza(undefined); return; }
+    lerLimpeza(user.id).then(setLimpeza);
+  }, [user?.id, meusChatsVisivel]);
+  const escolherLimpeza = async (v: Limpeza) => {
+    if (!user?.id) return;
+    if (await salvarLimpeza(user.id, v)) setLimpeza(v);
+    else Alert.alert(t('common.erro'), t('limpezaChats.erro'));
+  };
+
   // Sem o `else` daqui, sair da conta (ou excluí-la) deixava o perfil antigo
   // na memória: a tela continuava mostrando nome, telefone e foto de uma
   // conta que já não existia — só o rótulo mudava para "Visitante".
@@ -1304,6 +1378,11 @@ export default function ProfileScreen() {
               trackColor={{ false: C.border, true: C.primaryLight }}
               thumbColor={chatIgrejaPush ? C.accent : '#fff'} />
           ),
+        } as MenuItem] : []),
+        ...(ehMembro ? [{
+          icon: 'archive-outline', label: t('limpezaChats.menu'),
+          onPress: () => setMeusChatsVisivel(true),
+          rightElement: limpeza ? <Text style={{ fontSize: 13, color: C.textMuted }}>{rotuloDaLimpeza(t, limpeza)}</Text> : undefined,
         } as MenuItem] : []),
         {
           icon: 'moon-outline', label: t('perfil.modoEscuro'),
@@ -1506,6 +1585,7 @@ export default function ProfileScreen() {
         visible={languageModalVisible}
         onClose={() => setLanguageModalVisible(false)}
       />
+      <MeusChatsModal visible={meusChatsVisivel} valor={limpeza} onClose={() => setMeusChatsVisivel(false)} onEscolher={escolherLimpeza} />
       <ThemeModePickerModal
         visible={themeModalVisible}
         onClose={() => setThemeModalVisible(false)}

@@ -1,3 +1,4 @@
+import AVFoundation
 import ExpoModulesCore
 import UIKit
 
@@ -30,6 +31,18 @@ public class ProximidadeModule: Module {
       self.desligar()
       return false
     }.runOnQueue(.main)
+
+    // Ligacao tocando (aviso no topo) nao interrompe o microfone enquanto a
+    // camera do app esta aberta. Atender continua interrompendo. E um pedido:
+    // o iOS pode nao atender (ex.: ligacao em tela cheia nos Ajustes).
+    AsyncFunction("semInterrupcao") { (ligar: Bool) -> Bool in
+      do {
+        try AVAudioSession.sharedInstance().setPrefersNoInterruptionsFromSystemAlerts(ligar)
+        return true
+      } catch {
+        return false
+      }
+    }
 
     OnDestroy {
       DispatchQueue.main.async { self.desligar() }

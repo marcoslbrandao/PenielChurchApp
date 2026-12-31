@@ -23,7 +23,7 @@ export type FonteChat = {
   grupo?: string;
   /** Conversa privada (11/11/2026), só no tipo 'privada'. */
   conversa?: string;
-  /** Texto do botão (i) do cabeçalho. Padrão: o aviso dos 15 dias. */
+  /** Texto do botão (i) do cabeçalho. Padrão: o aviso de que tudo fica guardado. */
   aviso?: string;
   /** Destino no "Compartilhar com o chat aberto" (lib/chatAberto.ts). */
   destino: string;

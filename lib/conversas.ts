@@ -4,7 +4,7 @@
 // moram no banco (migração 20261111220000_conversas_privadas.sql); aqui só
 // as chamadas e a tradução dos erros.
 //
-// • Só membros; mensagens somem em 15 dias.
+// • Só membros; mensagens guardadas sem prazo (31/12/2026; antes 15 dias).
 // • Adulto ↔ menor de 18: conversa "protegida" — guarda 4 meses, sem envio
 //   entre 22h e 7h, supervisores de proteção podem ler (com motivo, fica
 //   registrado), responsáveis vinculados veem com quem o filho conversa.
@@ -147,7 +147,7 @@ export function erroDaConversa(t: TFunction, mensagem?: string | null): string |
 
 // ── Grupos de conversa (01/12/2026) ─────────────────────────────────────────
 // Qualquer membro cria; o dono adiciona, tira, renomeia e apaga. Mensagens
-// somem em 15 dias. Sem a proteção de menores da conversa a dois (decisão do
+// ficam guardadas sem prazo (31/12/2026). Sem a proteção de menores da conversa a dois (decisão do
 // Marcos) — mas se o grupo ficar só com um adulto e um menor, o envio para
 // (peniel_grupo_dois). Regras no banco: migração 20261201120000.
 

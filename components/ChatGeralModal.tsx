@@ -141,6 +141,10 @@ function paletaChat(isDark: boolean, whatsapp = false) {
 }
 type PaletaChat = ReturnType<typeof paletaChat>;
 
+// Quantas mensagens vêm ao abrir o chat e a cada rolagem para trás.
+const PAGINA_INICIAL = 300;
+const PAGINA_ANTIGAS = 200;
+
 type Linha =
   | { tipo: 'dia'; id: string; rotulo: string }
   | { tipo: 'msg'; id: string; msg: MensagemGeral };
@@ -223,6 +227,18 @@ export default function ChatGeralModal({
   const podeAnexarArquivo = useMemo(() => binarioTemSeletorDeArquivos(), []);
   const inputRef = useRef<TextInput>(null);
   const listaRef = useRef<FlatList<Linha>>(null);
+  // Histórico completo (31/12/2026): as mensagens não somem mais, então a
+  // tela abre com as mais novas e busca as antigas ao rolar para cima.
+  const [temMais, setTemMais] = useState(false);
+  const [buscandoAntigas, setBuscandoAntigas] = useState(false);
+  const antigasRef = useRef(false);
+  const mensagensRef = useRef<MensagemGeral[]>([]);
+  mensagensRef.current = mensagens;
+  // Resultados da busca que estão fora do que já foi carregado.
+  const [achadas, setAchadas] = useState<MensagemGeral[]>([]);
+  const [procurando, setProcurando] = useState(false);
+  // Mensagem para onde a lista deve ir assim que aparecer.
+  const [irPara, setIrPara] = useState<string | null>(null);
 
   // ── Recursos do WhatsApp (01/12/2026) ─────────────────────────────────────
   const chave = chaveDaFonte(fonte);
@@ -359,31 +375,65 @@ export default function ChatGeralModal({
   const folgaTeclado = useFolgaDoTeclado(areaRef, visible);
 
   // ── Carregar ──────────────────────────────────────────────────────────────
+  /** Consulta das mensagens DESTE chat (a RLS já esconde o que não é meu). */
+  const consultaDoChat = useCallback(() => {
+    let q = supabase.from(fonte.tabela).select('*');
+    if (fonte.grupo) q = q.eq('grupo', fonte.grupo);
+    if (fonte.conversa) q = q.eq('conversa_id', fonte.conversa);
+    return q;
+  }, [fonte]);
+
+  /** Reações só das mensagens pedidas, em lotes (a lista de ids vai na URL). */
+  const reacoesDe = useCallback(async (ids: string[]): Promise<Reacao[]> => {
+    const lotes: string[][] = [];
+    for (let i = 0; i < ids.length; i += 100) lotes.push(ids.slice(i, i + 100));
+    const rs = await Promise.all(lotes.map(l =>
+      supabase.from(fonte.tabelaReacoes).select('mensagem_id, user_id, emoji').in('mensagem_id', l)));
+    return rs.flatMap(r => (r.data ?? []) as Reacao[]);
+  }, [fonte]);
+
+  /** Busca mais `limite` mensagens antes da mais antiga da tela. Devolve
+   *  quantas entraram, ou null se não deu (sem rede ou já em andamento). */
+  const carregarAntigas = useCallback(async (limite = PAGINA_ANTIGAS): Promise<number | null> => {
+    const maisAntiga = mensagensRef.current[0];
+    if (!maisAntiga || antigasRef.current) return null;
+    antigasRef.current = true;
+    setBuscandoAntigas(true);
+    try {
+      // `lte` + tirar repetidas: duas mensagens na mesma hora não se perdem.
+      const { data, error } = await consultaDoChat()
+        .lte('created_at', maisAntiga.created_at)
+        .order('created_at', { ascending: false }).limit(limite);
+      if (error) return null;
+      const linhasNovas = (data ?? []) as any[];
+      const jaTenho = new Set(mensagensRef.current.map(m => m.id));
+      const novas = linhasNovas.map(r => deLinha(fonte, r)).filter(m => !jaTenho.has(m.id)).reverse();
+      const reac = await reacoesDe(novas.map(m => m.id));
+      setTemMais(linhasNovas.length === limite && novas.length > 0);
+      // O chat pode ter recarregado enquanto isto buscava.
+      if (mensagensRef.current[0]?.id !== maisAntiga.id) return null;
+      mensagensRef.current = [...novas, ...mensagensRef.current];
+      setMensagens(mensagensRef.current);
+      setReacoes(prev => [...reac, ...prev]);
+      return novas.length;
+    } finally {
+      antigasRef.current = false;
+      setBuscandoAntigas(false);
+    }
+  }, [consultaDoChat, fonte, reacoesDe]);
+
   const carregar = useCallback(async () => {
     setLoading(true);
-    let qMsgs = supabase.from(fonte.tabela).select('*');
-    if (fonte.grupo) qMsgs = qMsgs.eq('grupo', fonte.grupo);
-    if (fonte.conversa) qMsgs = qMsgs.eq('conversa_id', fonte.conversa);
-    // Reações do grupo: só as das mensagens DESTE grupo (join pela mensagem).
-    // Na conversa privada, só as desta conversa.
-    const qReac = fonte.grupo
-      ? supabase.from(fonte.tabelaReacoes)
-        .select('mensagem_id, user_id, emoji, grupo_chat_mensagens!inner(grupo)')
-        .eq('grupo_chat_mensagens.grupo', fonte.grupo)
-      : fonte.conversa
-      ? supabase.from(fonte.tabelaReacoes)
-        .select('mensagem_id, user_id, emoji, conversa_mensagens!inner(conversa_id)')
-        .eq('conversa_mensagens.conversa_id', fonte.conversa)
-      : supabase.from(fonte.tabelaReacoes).select('mensagem_id, user_id, emoji');
-    const [msgs, reac, sil] = await Promise.all([
+    const [msgs, sil] = await Promise.all([
       // DESC + reverse: `limit` corta pelo começo da ordenação.
-      qMsgs.order('created_at', { ascending: false }).limit(500),
-      qReac.limit(5000),
+      consultaDoChat().order('created_at', { ascending: false }).limit(PAGINA_INICIAL),
       supabase.from('chat_geral_silenciados').select('user_id'),
     ]);
     const lista = ((msgs.data ?? []) as any[]).map(r => deLinha(fonte, r)).reverse();
+    const reac = await reacoesDe(lista.map(m => m.id));
+    setTemMais(lista.length === PAGINA_INICIAL);
     setMensagens(lista);
-    setReacoes(((reac.data ?? []) as any[]).map(r => ({ mensagem_id: r.mensagem_id, user_id: r.user_id, emoji: r.emoji })));
+    setReacoes(reac);
     setSilenciados(new Set(((sil.data ?? []) as { user_id: string }[]).map(r => r.user_id)));
     if (ehAdmin) {
       let qDen = supabase.from('chat_denuncias').select('mensagem_id').eq('chat', fonte.tipo).eq('status', 'aberta');
@@ -406,7 +456,7 @@ export default function ChatGeralModal({
     if (fonte.conversa) leituraDosOutros(fonte.conversa).then(setLidoAte);
     idsFavoritos(k).then(setEstrelas);
     idsOcultos().then(setOcultas);
-  }, [ehAdmin, fonte, userId]);
+  }, [ehAdmin, fonte, userId, consultaDoChat, reacoesDe]);
 
   // Tiques ✓✓: confere de tempos em tempos se o outro (ou todos) já leram.
   useEffect(() => {
@@ -480,12 +530,38 @@ export default function ChatGeralModal({
     marcarLido(fonte).finally(onClose);
   };
 
+  // Busca no histórico todo, não só no que está na tela.
+  useEffect(() => {
+    const q = buscando ? termo.trim() : '';
+    if (q.length < 2) { setAchadas([]); setProcurando(false); return; }
+    let vivo = true;
+    setProcurando(true);
+    const id = setTimeout(async () => {
+      const padrao = `%${q.replace(/[\\%_]/g, c => '\\' + c)}%`;
+      const colunas = ['texto', 'midia_nome', 'autor_nome'];
+      const rs = await Promise.all(colunas.map(c =>
+        consultaDoChat().ilike(c, padrao).order('created_at', { ascending: false }).limit(100)));
+      if (!vivo) return;
+      const mapa = new Map<string, MensagemGeral>();
+      for (const r of rs) for (const l of (r.data ?? []) as any[]) mapa.set(l.id, deLinha(fonte, l));
+      setAchadas([...mapa.values()]);
+      setProcurando(false);
+    }, 350);
+    return () => { vivo = false; clearTimeout(id); };
+  }, [buscando, termo, consultaDoChat, fonte]);
+
   // ── Linhas da lista (invertida: a mais nova fica embaixo) ─────────────────
   const linhas = useMemo<Linha[]>(() => {
     const asc: Linha[] = [];
     let diaAnterior = '';
     const q = buscando ? termo.trim().toLowerCase() : '';
-    for (const m of mensagens) {
+    let base = mensagens;
+    if (q && achadas.length) {
+      const naTela = new Set(mensagens.map(m => m.id));
+      base = [...achadas.filter(m => !naTela.has(m.id)), ...mensagens]
+        .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
+    }
+    for (const m of base) {
       if (mod.bloqueados.has(m.autor_id)) continue;
       if (ocultas.has(m.id)) continue;
       if (q && !(`${m.texto ?? ''} ${m.midia_nome ?? ''} ${m.autor_nome}`.toLowerCase().includes(q))) continue;
@@ -497,7 +573,7 @@ export default function ChatGeralModal({
       asc.push({ tipo: 'msg', id: m.id, msg: m });
     }
     return asc.reverse();
-  }, [mensagens, t, mod.bloqueados, buscando, termo, ocultas]);
+  }, [mensagens, achadas, t, mod.bloqueados, buscando, termo, ocultas]);
 
   const porId = useMemo(() => {
     const mapa = new Map<string, MensagemGeral>();
@@ -938,11 +1014,29 @@ export default function ChatGeralModal({
     setFixada(desafixar ? null : { chave, mensagem_id: msg.id, autor_nome: msg.autor_nome, resumo: resumo(msg) });
   };
 
-  const irParaMensagem = (id: string) => {
-    const i = linhas.findIndex(l => l.id === id);
-    if (i < 0) { Alert.alert(t('chatGeral.fixada'), t('chatGeral.mensagemAntiga')); return; }
-    listaRef.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0.5 });
+  const irParaMensagem = async (id: string) => {
+    if (!mensagensRef.current.some(m => m.id === id)) {
+      // Está mais para trás no histórico: carrega até chegar nela.
+      const { data } = await consultaDoChat().eq('id', id).maybeSingle();
+      let achou = false;
+      for (let i = 0; data && i < 20 && !achou; i++) {
+        const n = await carregarAntigas(500);
+        achou = mensagensRef.current.some(m => m.id === id);
+        if (!n) break;
+      }
+      if (!achou) { Alert.alert(t('chatGeral.fixada'), t('chatGeral.mensagemAntiga')); return; }
+    }
+    setIrPara(id);
   };
+  // Só rola depois que a linha existe na lista (a busca já fechou, a página
+  // antiga já entrou).
+  useEffect(() => {
+    if (!irPara || buscando) return;
+    const i = linhas.findIndex(l => l.id === irPara);
+    if (i < 0) return;
+    setIrPara(null);
+    setTimeout(() => listaRef.current?.scrollToIndex({ index: i, animated: true, viewPosition: 0.5 }), 60);
+  }, [irPara, buscando, linhas]);
 
   const abrirEncaminhar = (msg: MensagemGeral) => {
     setMenuDe(null);
@@ -1397,14 +1491,14 @@ export default function ChatGeralModal({
             <View style={{ flex: 1 }}><ActivityIndicator color={COR} style={{ marginTop: 30 }} /></View>
           ) : linhas.length === 0 && buscando ? (
             <View style={cs.emptyWrap}>
-              <Ionicons name="search" size={40} color={C.emptyIcon} />
-              <Text style={cs.emptyText}>{termo.trim() ? t('chatGeral.buscaVazia') : t('chatGeral.buscaDica')}</Text>
+              {procurando ? <ActivityIndicator color={COR} /> : <Ionicons name="search" size={40} color={C.emptyIcon} />}
+              <Text style={cs.emptyText}>{procurando ? t('chatGeral.buscaDica') : termo.trim() ? t('chatGeral.buscaVazia') : t('chatGeral.buscaDica')}</Text>
             </View>
           ) : linhas.length === 0 ? (
             <View style={cs.emptyWrap}>
               <Ionicons name="chatbubbles-outline" size={44} color={C.emptyIcon} />
               <Text style={cs.emptyText}>{t('chatGeral.vazio')}</Text>
-              <Text style={[cs.emptyText, { fontSize: 12, marginTop: 6 }]}>{t('chatGeral.aviso15dias')}</Text>
+              <Text style={[cs.emptyText, { fontSize: 12, marginTop: 6 }]}>{t('chatGeral.avisoGuardado')}</Text>
             </View>
           ) : (
             <FlatList
@@ -1418,12 +1512,16 @@ export default function ChatGeralModal({
               keyExtractor={l => l.id}
               contentContainerStyle={cs.list}
               keyboardShouldPersistTaps="handled"
-              ListFooterComponent={
+              onEndReached={() => { if (temMais && !buscando) carregarAntigas(); }}
+              onEndReachedThreshold={0.6}
+              ListFooterComponent={temMais || buscandoAntigas || procurando ? (
+                <ActivityIndicator color={COR} style={{ marginVertical: 14 }} />
+              ) : (
                 <View style={cs.aviso}>
-                  <Ionicons name="time-outline" size={13} color={C.textMuted} />
-                  <Text style={cs.avisoTexto}>{t('chatGeral.aviso15dias')}</Text>
+                  <Ionicons name="archive-outline" size={13} color={C.textMuted} />
+                  <Text style={cs.avisoTexto}>{t('chatGeral.avisoGuardado')}</Text>
                 </View>
-              }
+              )}
               renderItem={({ item }) => item.tipo === 'dia' ? (
                 <View style={cs.diaWrap}>
                   <Text style={[cs.dia, { backgroundColor: C.diaBg }]}>{item.rotulo}</Text>
@@ -1647,7 +1745,7 @@ export default function ChatGeralModal({
             { id: 'favoritas', icone: 'star', cor: '#F5B800', texto: t('cartoes.favoritas'), onPress: () => setFavoritasAberta(true) },
             ...(onCabecalho ? [{ id: 'grupo', icone: 'people', cor: '#1F8A70', texto: t('cartoes.dadosDoGrupo'), onPress: onCabecalho }] : []),
             { id: 'sobre', icone: 'information-circle', cor: '#8696A0', texto: t('cartoes.sobreEsteChat'),
-              onPress: () => Alert.alert(fonte.titulo, fonte.aviso ?? t('chatGeral.aviso15dias')) },
+              onPress: () => Alert.alert(fonte.titulo, fonte.aviso ?? t('chatGeral.avisoGuardado')) },
           ]}
         />
         <LeitorModal

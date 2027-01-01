@@ -5,7 +5,7 @@
 // • 720p (lado maior 1280), 2,5 Mbps, H.264: o mesmo dos Shorts, ~19 MB por
 //   minuto. Na tela do celular quase não se nota diferença.
 // • Vídeo que já é leve sobe como está: compactar de novo só piora a imagem.
-// • O que sobe tem de caber no bucket (150 MB, migração 20270101130000).
+// • O que sobe tem de caber no bucket (250 MB, migração 20270101140000).
 // • Os dados de local (GPS) do vídeo não vão junto quando ele é compactado.
 import * as FileSystem from 'expo-file-system/legacy';
 import { requireOptionalNativeModule } from 'expo-modules-core';

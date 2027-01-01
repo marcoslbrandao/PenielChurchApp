@@ -14,11 +14,11 @@ import { supabase } from './supabase';
 
 export const BUCKET_CHAT_GERAL = 'chat-geral';
 export const DIAS_GUARDADOS = 15;
-export const VIDEO_MAX_SEGUNDOS = 5 * 60;
+export const VIDEO_MAX_SEGUNDOS = 10 * 60;
 /** Vídeo (01/01/2027): a pessoa escolhe até 500 MB; o app compacta no celular
- *  e o que sobe cabe em 150 MB, o limite dos buckets (lib/videoDoChat.ts). */
+ *  e o que sobe cabe em 250 MB, o limite dos buckets (lib/videoDoChat.ts). */
 export const VIDEO_ORIGINAL_MAX_MB = 500;
-export const VIDEO_ENVIO_MAX_MB = 150;
+export const VIDEO_ENVIO_MAX_MB = 250;
 /** Anexos (tipo `arquivo`): a constraint do banco aceita até 25 MB. */
 export const ARQUIVO_MAX_MB = 25;
 export const REACOES = ['👍', '❤️', '😂', '🙏', '😮', '😢'];

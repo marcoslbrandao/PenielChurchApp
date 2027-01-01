@@ -1937,7 +1937,7 @@
     "arquivo": "📎 File",
     "abrirErro": "Couldn't open the file. Check your connection and try again.",
     "videoLongoTitulo": "Video too long",
-    "videoLongo": "Videos in the chat can be up to 5 minutes long.",
+    "videoLongo": "Videos in the chat can be up to 10 minutes long.",
     "videoCompactando": "Compressing the video… {{pct}}%",
     "videoEnviando": "Sending the video… {{pct}}%",
     "videoNaoFeche": "Keep the app open until it finishes.",

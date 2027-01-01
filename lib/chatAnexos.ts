@@ -1,5 +1,5 @@
 // Anexos nos chats dos GRUPOS e da BANDA (14/10/2026) — mesma lógica do Chat
-// da Igreja (lib/chatGeral.ts): foto/GIF, vídeo de até 5 min e arquivo (áudio
+// da Igreja (lib/chatGeral.ts): foto/GIF, vídeo de até 10 min e arquivo (áudio
 // baixado, PDF, Word, Excel...).
 //
 // Onde fica: bucket PRIVADO `chat-audio` (o mesmo da mensagem de voz), caminho

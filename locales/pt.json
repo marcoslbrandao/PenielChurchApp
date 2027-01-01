@@ -1937,7 +1937,7 @@
     "arquivo": "📎 Arquivo",
     "abrirErro": "Não foi possível abrir o arquivo. Verifique a internet e tente de novo.",
     "videoLongoTitulo": "Vídeo muito longo",
-    "videoLongo": "No chat, o vídeo pode ter no máximo 5 minutos.",
+    "videoLongo": "No chat, o vídeo pode ter no máximo 10 minutos.",
     "videoCompactando": "Compactando o vídeo… {{pct}}%",
     "videoEnviando": "Enviando o vídeo… {{pct}}%",
     "videoNaoFeche": "Deixe o app aberto até terminar.",

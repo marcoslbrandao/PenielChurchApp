@@ -717,7 +717,7 @@ export default function ChatGeralModal({
   const erroDeEnvio = (e: any) =>
     Alert.alert(t('chatGeral.erroEnviar'), e?.message ?? t('chatGeral.erroEnviarTexto'));
 
-  // Vídeo: até 5 minutos e 500 MB no original. O app compacta no celular (720p)
+  // Vídeo: até 10 minutos e 500 MB no original. O app compacta no celular (720p)
   // antes de subir e mostra o andamento (lib/videoDoChat.ts, 01/01/2027).
   // comoGif (18/12/2026): GIF em vídeo dos Meus — o nome termina em .gif.mp4
   // e a conversa o mostra mudo e em repetição (GifDaMensagem).

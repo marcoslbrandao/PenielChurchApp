@@ -24,7 +24,9 @@ export type Compromisso = {
   no_calendario?: boolean;
 };
 /** Quem pode ser convidado. `recebe` = tem celular com notificação ligada. */
-export type Convidavel = { id: string; nome: string; recebe: boolean; funcoes?: string[] };
+export type Convidavel = { id: string; nome: string; recebe: boolean; funcoes?: string[]; resposta?: 'sim' | 'nao' | null };
+/** Convidados de um compromisso: quantos, quantos confirmaram e quantos não podem. */
+export type ContaConvites = { n: number; sim: number; nao: number };
 export const podeNoCalendario = (t: TipoCompromisso) => t !== 'aconselhamento' && t !== 'visita';
 export type Nota = {
   id: string; dono: string; compromisso_id: string | null; pessoa: string | null; member_id: string | null;
@@ -43,11 +45,14 @@ export async function carregarTudo() {
     supabase.from('pastor_compromissos').select('*').order('inicio', { ascending: true }),
     supabase.from('pastor_notas').select('*').order('updated_at', { ascending: false }).limit(300),
     supabase.from('pastor_lembretes').select('id, texto, quando, feito').order('quando', { ascending: true }),
-    supabase.from('pastor_convites').select('compromisso_id'),
+    supabase.from('pastor_convites').select('compromisso_id, resposta'),
   ]);
-  // Quantos convidados tem cada compromisso.
-  const convidados: Record<string, number> = {};
-  for (const x of (v.data ?? []) as { compromisso_id: string }[]) convidados[x.compromisso_id] = (convidados[x.compromisso_id] ?? 0) + 1;
+  // Convidados e respostas de cada compromisso.
+  const convidados: Record<string, ContaConvites> = {};
+  for (const x of (v.data ?? []) as { compromisso_id: string; resposta: 'sim' | 'nao' | null }[]) {
+    const k = (convidados[x.compromisso_id] ??= { n: 0, sim: 0, nao: 0 });
+    k.n++; if (x.resposta) k[x.resposta]++;
+  }
   return {
     compromissos: (c.data ?? []) as Compromisso[],
     notas: (n.data ?? []) as Nota[],
@@ -82,6 +87,11 @@ export async function buscarConvidaveis(busca: string): Promise<Convidavel[]> {
   if (busca.trim().length < 2) return [];
   const { data } = await supabase.rpc('pastor_buscar_contas', { p_busca: busca.trim() });
   return (data ?? []) as Convidavel[];
+}
+/** A conta no app de quem está em "Com quem". null = não tem conta; 'erro' = não deu para ler. */
+export async function contaDoMembro(memberId: string): Promise<Convidavel | null | 'erro'> {
+  const { data, error } = await supabase.rpc('pastor_conta_do_membro', { p_member: memberId });
+  return error ? 'erro' : (((data ?? []) as Convidavel[])[0] ?? null);
 }
 /** null = não deu para ler (não confundir com "ninguém"). */
 export async function convidadosDe(id: string): Promise<Convidavel[] | null> {

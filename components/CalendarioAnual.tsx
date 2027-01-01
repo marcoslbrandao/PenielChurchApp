@@ -92,6 +92,11 @@ function LinhaData({ d, cat, C, podeEditar, onEditar }: {
         <Text style={[st.linhaTitulo, { color: C.textPrimary }]} numberOfLines={2}>{titulo}</Text>
         <Text style={[st.linhaSub, { color: C.textMuted }]} numberOfLines={1}>{quando}</Text>
         {!!d.local && <Text style={[st.linhaSub, { color: C.textMuted }]} numberOfLines={1}>📍 {d.local}</Text>}
+        {!!d.convite && !d.convite.souDono && (
+          <Text style={[st.linhaSub, { color: cor, fontWeight: '800', marginTop: 3 }]}>
+            {d.convite.resposta === 'sim' ? `✅ ${t('convitePastor.confirmado')}` : d.convite.resposta === 'nao' ? `❌ ${t('convitePastor.naoVai')}` : `👆 ${t('convitePastor.faltaConfirmar')}`}
+          </Text>
+        )}
         {!!d.descricao && <Text style={[st.linhaSub, { color: C.textMuted, marginTop: 3 }]} numberOfLines={3}>{d.descricao}</Text>}
         {!!d.evento_id && (
           <TouchableOpacity onPress={() => navegacao.navigate('Evento', { id: d.evento_id })} style={[st.pilula, { backgroundColor: cor }]}>
@@ -349,11 +354,13 @@ function EditorData({ visivel, inicial, diaSugerido, categorias, editaveis, C, o
 }
 
 // ─── Tela ─────────────────────────────────────────────────────────────────────
-export default function CalendarioAnual({ modo, C, onAbrirMes, mesInicial }: {
+export default function CalendarioAnual({ modo, C, onAbrirMes, mesInicial, diaInicial }: {
   modo: 'mes' | 'ano'; C: Paleta;
   /** Na visão do ano, tocar num mês abre esse mês na aba Calendário. */
   onAbrirMes?: (primeiroDia: Date) => void;
   mesInicial?: Date | null;
+  /** Abre já neste dia ('AAAA-MM-DD'), vindo de um compromisso. Objeto novo a cada pedido. */
+  diaInicial?: { iso: string } | null;
 }) {
   const { t } = useTranslation();
   const nomeCat = useNomeCategoria();
@@ -369,8 +376,13 @@ export default function CalendarioAnual({ modo, C, onAbrirMes, mesInicial }: {
   const [mes, setMes] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [ano, setAno] = useState(() => new Date().getFullYear());
   const [diaSel, setDiaSel] = useState<string | null>(null);
-  useEffect(() => { if (mesInicial) { setMes(mesInicial); setDiaSel(null); } }, [mesInicial]);
   const [filtro, setFiltro] = useState<string | null>(null);
+  useEffect(() => { if (mesInicial) { setMes(mesInicial); setDiaSel(null); } }, [mesInicial]);
+  useEffect(() => {
+    if (!diaInicial) return;
+    const d = diaLocal(diaInicial.iso);
+    setMes(new Date(d.getFullYear(), d.getMonth(), 1)); setDiaSel(diaInicial.iso); setFiltro(null);
+  }, [diaInicial]);
   const [assinar, setAssinar] = useState(false);
   const [editor, setEditor] = useState<{ d: DataCal | null } | null>(null);
 

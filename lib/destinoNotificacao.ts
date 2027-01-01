@@ -124,9 +124,10 @@ export function destinoDaNotificacao(
       if (!podeMembros || !dados.grupo) return SININHO;
       return abaMembros('Grupos', { grupoInicial: dados.grupo });
     case 'pastor':
-      // Área do Pastor (12/11/2026): lembrete de compromisso ou avulso.
+      // Área do Pastor (12/11/2026): lembrete de compromisso ou avulso,
+      // ou a resposta de um convidado (abre o compromisso, depois do Face ID).
       if (!acesso.logado) return SININHO;
-      return { nome: 'Pastor', params: dados.aba ? { aba: dados.aba } : undefined };
+      return { nome: 'Pastor', params: dados.aba || dados.id ? { aba: dados.aba ?? 'agenda', compromisso: dados.id } : undefined };
     case 'convite_pastor':
       // O pastor convidou para um compromisso, mudou, cancelou, ou é o
       // lembrete que a pessoa escolheu (01/01/2027).

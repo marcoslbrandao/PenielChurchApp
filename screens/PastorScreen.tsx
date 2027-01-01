@@ -25,7 +25,7 @@ import {
   souPastor, carregarTudo, salvarCompromisso, apagarCompromisso, statusCompromisso, salvarNota, apagarNota,
   salvarLembrete, marcarLembrete, apagarLembrete, buscarPessoas, listaPastores, adicionarPastor, removerPastor,
   paraISO, dataDe, horaDe, chaveDia,
-  lideresDaIgreja, buscarConvidaveis, convidadosDe, convidar, podeNoCalendario, type Convidavel,
+  lideresDaIgreja, buscarConvidaveis, convidadosDe, convidar, contaDoMembro, podeNoCalendario, type Convidavel, type ContaConvites,
 } from '../lib/pastor';
 
 const COR = '#3B2E8C';
@@ -67,11 +67,39 @@ function CampoPessoa({ nome, setNome, setMemberId, C, s, t }: {
   );
 }
 
+// ─── "Com quem" também convida (01/01/2027) ──────────────────────────────────
+// Escolher a pessoa aqui não avisava ninguém, e o Marcos contava com isso. Se
+// ela tem conta, a chave já vem ligada e a pessoa entra na lista de convidados.
+function AvisarPessoa({ nome, memberId, conta, carregando, ligado, jaConvidado, onMudar, onTentar, C, s, t }: {
+  nome: string; memberId: string | null; conta: Convidavel | null | 'erro'; carregando: boolean; ligado: boolean;
+  jaConvidado?: Convidavel; onMudar: (v: boolean) => void; onTentar: () => void;
+  C: ThemeColors; s: ReturnType<typeof estilos>; t: any;
+}) {
+  if (!nome.trim()) return null;
+  if (!memberId) return <Text style={[s.sub, { marginTop: 6 }]}>👆 {t('pastor.escolhaNaLista')}</Text>;
+  if (carregando) return <ActivityIndicator color={COR} style={{ alignSelf: 'flex-start', marginTop: 8 }} />;
+  if (conta === 'erro') return <TouchableOpacity onPress={onTentar}><Text style={[s.sub, { marginTop: 6, color: C.danger }]}>{t('pastor.contaErro')}</Text></TouchableOpacity>;
+  if (!conta) return <Text style={[s.sub, { marginTop: 6 }]}>📵 {t('pastor.semConta', { nome: nome.trim() })}</Text>;
+  const sub = !ligado ? t('pastor.naoAvisada')
+    : jaConvidado ? `${iconeResposta(jaConvidado.resposta)} ${t(`pastor.resposta_${jaConvidado.resposta ?? 'espera'}`)}`
+    : conta.recebe ? t('pastor.avisarPessoaSub') : `🔕 ${t('pastor.avisarSemPush')}`;
+  return (
+    <View style={[s.linhaSwitch, { marginTop: 8 }]}>
+      <View style={{ flex: 1 }}>
+        <Text style={s.textoForte}>🔔 {t('pastor.avisarPessoa', { nome: conta.nome })}</Text>
+        <Text style={s.sub}>{sub}</Text>
+      </View>
+      <Switch value={ligado} onValueChange={onMudar} trackColor={{ true: COR }} />
+    </View>
+  );
+}
+const iconeResposta = (r?: 'sim' | 'nao' | null) => (r === 'sim' ? '✅' : r === 'nao' ? '❌' : '⏳');
+
 // ─── Convidados (01/01/2027) ─────────────────────────────────────────────────
 // Líderes de uma vez, um a um, ou qualquer membro pela busca. Cada um recebe a
 // notificação ao salvar e escolhe o próprio lembrete (screens/ConviteScreen).
-function Convidados({ lista, setLista, lideres, C, s, t }: {
-  lista: Convidavel[]; setLista: React.Dispatch<React.SetStateAction<Convidavel[]>>; lideres: Convidavel[];
+function Convidados({ lista, setLista, lideres, antes, C, s, t }: {
+  lista: Convidavel[]; setLista: React.Dispatch<React.SetStateAction<Convidavel[]>>; lideres: Convidavel[]; antes: string[];
   C: ThemeColors; s: ReturnType<typeof estilos>; t: any;
 }) {
   const [verLideres, setVerLideres] = useState(false);
@@ -122,15 +150,27 @@ function Convidados({ lista, setLista, lideres, C, s, t }: {
         <View style={[s.chips, { marginTop: 10 }]}>
           {lista.map(p => (
             <TouchableOpacity key={p.id} onPress={() => alternar(p)} style={[s.chip, { borderColor: 'transparent', backgroundColor: COR + '18', flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
-              <Text style={{ color: C.text, fontWeight: '600', fontSize: 12.5 }}>{p.nome}</Text>
+              <Text style={{ color: C.text, fontWeight: '600', fontSize: 12.5 }}>{antes.includes(p.id) ? `${iconeResposta(p.resposta)} ` : ''}{p.nome}</Text>
               <Ionicons name="close" size={13} color={C.textMuted} />
             </TouchableOpacity>
           ))}
         </View>
       )}
+      {lista.some(p => antes.includes(p.id)) && <Text style={[s.sub, { marginTop: 8 }]}>{t('pastor.legendaRespostas')}</Text>}
       {semPush > 0 && <Text style={[s.sub, { marginTop: 8 }]}>🔕 {t('pastor.semNotificacao', { n: semPush })}</Text>}
     </View>
   );
+}
+
+// Na agenda: uma pessoa mostra a resposta por extenso; várias, a contagem.
+function SeloConvidados({ q, C, s, t }: { q?: ContaConvites; C: ThemeColors; s: ReturnType<typeof estilos>; t: any }) {
+  if (!q) return null;
+  const espera = q.n - q.sim - q.nao;
+  const cor = q.nao ? C.danger : espera ? C.textMuted : C.success;
+  const texto = q.n === 1
+    ? `${iconeResposta(q.sim ? 'sim' : q.nao ? 'nao' : null)} ${t(`pastor.resposta_${q.sim ? 'sim' : q.nao ? 'nao' : 'espera'}`)}`
+    : [`📨 ${t('pastor.nConvidados', { n: q.n })}`, q.sim ? `✅ ${q.sim}` : '', q.nao ? `❌ ${q.nao}` : '', espera ? `⏳ ${espera}` : ''].filter(Boolean).join('  ');
+  return <Text style={[s.selo, { backgroundColor: cor + '22', color: cor }]}>{texto}</Text>;
 }
 
 // ─── Compromisso ────────────────────────────────────────────────────────────
@@ -158,6 +198,12 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, compromissos, C, s
   // Quem já estava convidado ao abrir. null = ainda carregando (ou falhou).
   const [antes, setAntes] = useState<string[] | null>([]);
   const idSalvo = useRef<string | undefined>(undefined);
+  // Conta no app de quem está em "Com quem".
+  const [conta, setConta] = useState<Convidavel | null | 'erro'>(null);
+  const [buscandoConta, setBuscandoConta] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
+  const tocou = useRef(false);                     // escolheu agora, na lista
+  const veioDoComQuem = useRef<string | null>(null); // entrou nos convidados por aqui
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -172,11 +218,43 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, compromissos, C, s
     setNoCalendario(!!inicial?.no_calendario);
     idSalvo.current = inicial?.id; setVerCalendario(false);
     setLista([]); setAntes(inicial ? null : []);
+    tocou.current = false; veioDoComQuem.current = null;
     if (!inicial) return;
     let vivo = true;
-    convidadosDe(inicial.id).then(r => { if (vivo && r) { setLista(r); setAntes(r.map(p => p.id)); } });
+    convidadosDe(inicial.id).then(r => { if (vivo && r) { setLista(l => [...r, ...l.filter(x => !r.some(p => p.id === x.id))]); setAntes(r.map(p => p.id)); } });
     return () => { vivo = false; };
   }, [visivel, inicial]);
+
+  // Trocou a pessoa: quem tinha entrado por aqui e ainda não foi avisado sai.
+  const trocarPessoa = (id: string | null) => {
+    const sai = veioDoComQuem.current;
+    if (sai) { setLista(l => l.filter(p => p.id !== sai)); veioDoComQuem.current = null; }
+    tocou.current = !!id;
+    setMemberId(id);
+  };
+  const avisarPessoa = (p: Convidavel, sim: boolean) => {
+    veioDoComQuem.current = sim && !antes?.includes(p.id) ? p.id : null;
+    setLista(l => (sim ? (l.some(x => x.id === p.id) ? l : [...l, p]) : l.filter(x => x.id !== p.id)));
+  };
+  useEffect(() => {
+    setConta(null);
+    if (!visivel || !memberId) { setBuscandoConta(false); return; }
+    let vivo = true;
+    setBuscandoConta(true);
+    contaDoMembro(memberId).then(r => {
+      if (!vivo) return;
+      setConta(r); setBuscandoConta(false);
+      if (r && r !== 'erro' && tocou.current) {
+        setLista(l => {
+          if (l.some(x => x.id === r.id)) return l;
+          veioDoComQuem.current = r.id;
+          return [...l, r];
+        });
+        tocou.current = false;
+      }
+    });
+    return () => { vivo = false; };
+  }, [visivel, memberId, tentativa]);
 
   // Compromisso de outro pastor (compartilhado): só quem criou convida.
   const meu = !inicial || inicial.dono === meuId;
@@ -194,7 +272,9 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, compromissos, C, s
     const ficam = (antes ?? []).some(id => lista.some(p => p.id === id));
     let avisar = false;
     if (meu && mudou && ficam) {
-      const resp = await new Promise<'sim' | 'nao' | 'voltar'>(ok => Alert.alert(t('pastor.avisarMudanca'), t('pastor.avisarMudancaSub'), [
+      const resp = await new Promise<'sim' | 'nao' | 'voltar'>(ok => Alert.alert(t('pastor.avisarMudanca'),
+        new Date(inicial!.inicio).getTime() !== new Date(ini).getTime() && lista.some(p => p.resposta)
+          ? `${t('pastor.avisarMudancaSub')}\n\n${t('pastor.confirmarDeNovo')}` : t('pastor.avisarMudancaSub'), [
         { text: t('common.cancelar'), style: 'cancel', onPress: () => ok('voltar') },
         { text: t('pastor.naoAvisar'), onPress: () => ok('nao') },
         { text: t('pastor.avisar'), onPress: () => ok('sim') },
@@ -285,7 +365,13 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, compromissos, C, s
             <Text style={s.rotulo}>{t('pastor.titulo')}</Text>
             <TextInput style={s.campo} value={titulo} onChangeText={setTitulo} maxLength={120} placeholder={t('pastor.tituloEx')} placeholderTextColor={C.textDim} />
             <Text style={s.rotulo}>{t('pastor.pessoa')}</Text>
-            <CampoPessoa nome={pessoa} setNome={setPessoa} setMemberId={setMemberId} C={C} s={s} t={t} />
+            <CampoPessoa nome={pessoa} setNome={setPessoa} setMemberId={trocarPessoa} C={C} s={s} t={t} />
+            {meu && antes && (
+              <AvisarPessoa nome={pessoa} memberId={memberId} conta={conta} carregando={buscandoConta} C={C} s={s} t={t}
+                ligado={!!conta && conta !== 'erro' && lista.some(p => p.id === conta.id)}
+                jaConvidado={conta && conta !== 'erro' && antes.includes(conta.id) ? lista.find(p => p.id === conta.id) : undefined}
+                onMudar={v => { if (conta && conta !== 'erro') avisarPessoa(conta, v); }} onTentar={() => setTentativa(n => n + 1)} />
+            )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1.4 }}>
                 <Text style={s.rotulo}>{t('pastor.data')}</Text>
@@ -319,7 +405,7 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, compromissos, C, s
               ))}
             </View>
             {meu && (antes
-              ? <Convidados lista={lista} setLista={setLista} lideres={lideres} C={C} s={s} t={t} />
+              ? <Convidados lista={lista} setLista={setLista} lideres={lideres} antes={antes} C={C} s={s} t={t} />
               : <ActivityIndicator color={COR} style={{ marginTop: 16 }} />)}
             {podeNoCalendario(tipo) ? (
               <View style={s.linhaSwitch}>
@@ -337,7 +423,7 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, compromissos, C, s
               </View>
               <Switch value={compartilhado} onValueChange={setCompartilhado} trackColor={{ true: COR }} />
             </View>
-            <TouchableOpacity style={[s.botao, salvando && { opacity: 0.6 }]} onPress={salvar} disabled={salvando}>
+            <TouchableOpacity style={[s.botao, (salvando || buscandoConta) && { opacity: 0.6 }]} onPress={salvar} disabled={salvando || buscandoConta}>
               {salvando ? <ActivityIndicator color="#fff" /> : <Text style={s.botaoTexto}>{novos > 0 ? t('pastor.salvarEAvisar', { n: novos }) : t('pastor.salvar')}</Text>}
             </TouchableOpacity>
             {inicial && (
@@ -547,7 +633,7 @@ export default function PastorScreen() {
   const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
   const [notas, setNotas] = useState<Nota[]>([]);
   const [lembretes, setLembretes] = useState<Lembrete[]>([]);
-  const [convidados, setConvidados] = useState<Record<string, number>>({});
+  const [convidados, setConvidados] = useState<Record<string, ContaConvites>>({});
   const [lideres, setLideres] = useState<Convidavel[]>([]);
   const [atualizando, setAtualizando] = useState(false);
   const [passados, setPassados] = useState(false);
@@ -589,6 +675,15 @@ export default function PastorScreen() {
   }, []);
   useFocusEffect(useCallback(() => { if (pastor && destrancado) carregar(); }, [pastor, destrancado, carregar]));
   useEffect(() => { if (route.params?.aba) setAba(route.params.aba); }, [route.params?.aba]);
+  // Tocou na notificação "Fulano confirmou": abre o compromisso (depois do Face ID).
+  const pedido: string | undefined = route.params?.compromisso;
+  useEffect(() => {
+    if (!pedido || !destrancado) return;
+    const c = compromissos.find(x => x.id === pedido);
+    if (!c) return;
+    navigation.setParams({ compromisso: undefined });
+    if (!compModal && !notaModal && !lembModal && !gerir) { setAba('agenda'); setCompModal({ c }); }
+  }, [pedido, destrancado, compromissos, compModal, notaModal, lembModal, gerir, navigation]);
 
   const topo = (
     <View style={[s.header, { paddingTop: insets.top + 10 }]}>
@@ -704,7 +799,7 @@ export default function PastorScreen() {
                       <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                         {c.status === 'feito' && <Text style={[s.selo, { backgroundColor: C.success + '22', color: C.success }]}>✓ {t('pastor.feito')}</Text>}
                         {c.status === 'cancelado' && <Text style={[s.selo, { backgroundColor: C.textMuted + '22', color: C.textMuted }]}>{t('pastor.cancelado')}</Text>}
-                        {!!convidados[c.id] && <Text style={[s.selo, { backgroundColor: C.success + '22', color: C.success }]}>📨 {t('pastor.nConvidados', { n: convidados[c.id] })}</Text>}
+                        <SeloConvidados q={convidados[c.id]} C={C} s={s} t={t} />
                         {c.no_calendario && <Text style={[s.selo, { backgroundColor: '#0E9F9A22', color: '#0E9F9A' }]}>🗓️ {t('pastor.noCalendarioCurto')}</Text>}
                         {c.compartilhado && <Text style={[s.selo, { backgroundColor: COR + '18', color: COR }]}>👥 {t('pastor.compartilhadoCurto')}</Text>}
                         {c.dono !== meuId && <Text style={[s.selo, { backgroundColor: COR + '18', color: COR }]}>{t('pastor.deOutroPastor')}</Text>}

@@ -10,6 +10,8 @@ export type Convite = {
   id: string; titulo: string; tipo: string; status: 'agendado' | 'feito' | 'cancelado'; inicio: string;
   data_inicio: string; hora_inicio: string; hora_fim: string | null; local: string | null; pastor: string;
   lembrete_min: number | null; token: string | null; sou_dono: boolean; data_igreja_id: string | null;
+  /** null = ainda não respondeu. Volta a null quando o pastor muda a hora. */
+  resposta?: 'sim' | 'nao' | null;
 };
 export const OPCOES_LEMBRETE: (number | null)[] = [null, 15, 60, 180, 1440];
 
@@ -32,10 +34,16 @@ export async function escolherLembrete(id: string, min: number | null): Promise<
   return error ? 'erro' : (data as 'ok' | 'passou');
 }
 
+/** Confirma ou diz que não pode. O pastor recebe a notificação. */
+export async function responderConvite(id: string, resposta: 'sim' | 'nao'): Promise<'ok' | 'passou' | 'cancelado' | 'erro'> {
+  const { data, error } = await supabase.rpc('convite_responder', { p_id: id, p_resposta: resposta });
+  return error ? 'erro' : (data as 'ok' | 'passou' | 'cancelado');
+}
+
 export function conviteComoData(c: Convite): DataCal {
   return {
     id: c.id, categoria_id: CATEGORIA_CONVITES.id, titulo: c.titulo, descricao: null,
     data_inicio: c.data_inicio, data_fim: null, hora_inicio: c.hora_inicio, hora_fim: c.hora_fim,
-    local: c.local, evento_id: null, convite: { token: c.token, souDono: c.sou_dono, dataIgrejaId: c.data_igreja_id },
+    local: c.local, evento_id: null, convite: { token: c.token, souDono: c.sou_dono, dataIgrejaId: c.data_igreja_id, resposta: c.resposta ?? null },
   };
 }

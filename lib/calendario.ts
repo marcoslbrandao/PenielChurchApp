@@ -23,7 +23,7 @@ export type DataCal = {
   data_inicio: string; data_fim: string | null; hora_inicio: string | null; hora_fim: string | null;
   local: string | null; evento_id: string | null;
   /** Compromisso do pastor com a pessoa (lib/convites.ts): só ela vê. */
-  convite?: { token: string | null; souDono: boolean; dataIgrejaId: string | null };
+  convite?: { token: string | null; souDono: boolean; dataIgrejaId: string | null; resposta?: 'sim' | 'nao' | null };
 };
 
 export const PALETA_CAL = [

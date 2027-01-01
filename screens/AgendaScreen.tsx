@@ -336,13 +336,16 @@ export default function AgendaScreen() {
   const navegacaoAgenda = useNavigation<any>();
   const [aba, setAba] = useState<'semana' | 'mes' | 'ano'>('semana');
   const [mesInicial, setMesInicial] = useState<Date | null>(null);
+  // "Ver no calendário" de um compromisso do pastor: abre já no dia.
+  const [diaInicial, setDiaInicial] = useState<{ iso: string } | null>(null);
   useEffect(() => {
     const pedida = route.params?.aba;
     if (pedida === 'mes' || pedida === 'ano' || pedida === 'semana') {
       setAba(pedida);
-      navegacaoAgenda.setParams({ aba: undefined });
+      setDiaInicial(route.params?.dia ? { iso: route.params.dia } : null);
+      navegacaoAgenda.setParams({ aba: undefined, dia: undefined });
     }
-  }, [route.params?.aba, navegacaoAgenda]);
+  }, [route.params?.aba, route.params?.dia, navegacaoAgenda]);
   // Eventos especiais com inscrição ligada (precisa estar logado para ler).
   const [comInscricao, setComInscricao] = useState<Set<string>>(new Set());
   useFocusEffect(useCallback(() => {
@@ -506,7 +509,7 @@ export default function AgendaScreen() {
             ['mes', t('calendario.abaCalendario')],
             ['ano', t('calendario.abaAno')],
           ] as const).map(([id, rotulo]) => (
-            <TouchableOpacity key={id} style={[styles.aba, aba === id && styles.abaAtiva]} onPress={() => setAba(id)}>
+            <TouchableOpacity key={id} style={[styles.aba, aba === id && styles.abaAtiva]} onPress={() => { setDiaInicial(null); setAba(id); }}>
               <Text style={[styles.abaTexto, aba === id && styles.abaTextoAtivo]}>{rotulo}</Text>
             </TouchableOpacity>
           ))}
@@ -519,7 +522,8 @@ export default function AgendaScreen() {
             modo={aba}
             C={C}
             mesInicial={mesInicial}
-            onAbrirMes={(d) => { setMesInicial(d); setAba('mes'); }}
+            diaInicial={diaInicial}
+            onAbrirMes={(d) => { setMesInicial(d); setDiaInicial(null); setAba('mes'); }}
           />
         </View>
       ) : (<>

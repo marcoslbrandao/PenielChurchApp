@@ -5,7 +5,7 @@
 // as chamadas e a tradução dos erros.
 //
 // • Só membros; mensagens guardadas sem prazo (31/12/2026; antes 15 dias).
-// • Adulto ↔ menor de 18: conversa "protegida" — guarda 4 meses, sem envio
+// • Adulto ↔ menor de 18: conversa "protegida" — guardada, sem envio
 //   entre 22h e 7h, supervisores de proteção podem ler (com motivo, fica
 //   registrado), responsáveis vinculados veem com quem o filho conversa.
 // • O admin não lê; só o que for denunciado.

@@ -77,7 +77,7 @@ export const BUCKET_PRIVADO = 'chat-privado';
 
 /** Conversa privada entre dois membros (11/11/2026). Mesmo formato de linha
  *  do Chat da Igreja, mais `conversa_id`. Protegida = adulto com menor:
- *  guarda 4 meses e não envia entre 22h e 7h (ver a migração 20261111220000). */
+ *  fica guardada (31/12/2026; antes 4 meses) e não envia entre 22h e 7h (ver a migração 20261111220000). */
 export function fontePrivada(t: TFunction, conversa: string, nome: string, protegida: boolean, outro?: string | null): FonteChat {
   return {
     tipo: 'privada', conversa, destino: `privada:${conversa}`, outro: outro ?? undefined,

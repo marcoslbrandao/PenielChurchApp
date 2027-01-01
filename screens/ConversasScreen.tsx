@@ -5,7 +5,7 @@
 //
 // Regras (todas garantidas no banco — migração 20261111220000):
 // • Só membros. Mensagens guardadas sem prazo (31/12/2026).
-// • Adulto ↔ menor de 18: conversa protegida (4 meses, sem envio 22h–7h,
+// • Adulto ↔ menor de 18: conversa protegida (guardada, sem envio 22h–7h,
 //   supervisores de proteção podem ler com motivo, responsáveis veem com quem
 //   o filho conversa). Para abrir uma conversa, a pessoa precisa ter a data
 //   de nascimento na ficha — esta tela pede.

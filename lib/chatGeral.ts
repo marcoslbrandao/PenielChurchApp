@@ -15,10 +15,10 @@ import { supabase } from './supabase';
 export const BUCKET_CHAT_GERAL = 'chat-geral';
 export const DIAS_GUARDADOS = 15;
 export const VIDEO_MAX_SEGUNDOS = 5 * 60;
-/** Limite do bucket `chat-geral` (50 MB, o máximo do Supabase no plano com
- *  spend cap) — vale para o vídeo. No iPhone o vídeo sai comprimido (~480p),
- *  e 5 min cabem folgado; no Android vai como foi gravado. */
-export const VIDEO_MAX_MB = 50;
+/** Vídeo (01/01/2027): a pessoa escolhe até 500 MB; o app compacta no celular
+ *  e o que sobe cabe em 150 MB, o limite dos buckets (lib/videoDoChat.ts). */
+export const VIDEO_ORIGINAL_MAX_MB = 500;
+export const VIDEO_ENVIO_MAX_MB = 150;
 /** Anexos (tipo `arquivo`): a constraint do banco aceita até 25 MB. */
 export const ARQUIVO_MAX_MB = 25;
 export const REACOES = ['👍', '❤️', '😂', '🙏', '😮', '😢'];
@@ -201,6 +201,8 @@ export async function enviarArquivo(
   /** Chats dos grupos e da Banda (18/10/2026): outro bucket e uma pasta antes
    *  do autor (`<grupo>/<autor>/...` ou `banda/<autor>/...`). */
   destino?: { bucket: string; prefixo: string },
+  /** De 0 a 100, durante o envio direto. */
+  onPct?: (pct: number) => void,
 ): Promise<string> {
   const bucket = destino?.bucket ?? BUCKET_CHAT_GERAL;
   const caminho = destino ? `${destino.prefixo}/${autorId}/${uuid()}.${ext}` : `${autorId}/${uuid()}.${ext}`;
@@ -212,7 +214,7 @@ export async function enviarArquivo(
     const token = sessao.session?.access_token;
     if (!token) throw new Error('Sessão expirada. Entre de novo.');
     const url = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/storage/v1/object/${bucket}/${caminho}`;
-    const r = await FileSystem.uploadAsync(url, uri, {
+    const r = await FileSystem.createUploadTask(url, uri, {
       httpMethod: 'POST',
       uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
       headers: {
@@ -221,7 +223,10 @@ export async function enviarArquivo(
         'Content-Type': contentType,
         'x-upsert': 'false',
       },
-    });
+    }, onPct && (d => {
+      if (d.totalBytesExpectedToSend > 0) onPct(Math.round((d.totalBytesSent / d.totalBytesExpectedToSend) * 100));
+    })).uploadAsync();
+    if (!r) throw new Error('Envio cancelado.');
     if (r.status < 200 || r.status >= 300) {
       let msg = `Falha no envio (${r.status})`;
       try { msg = JSON.parse(r.body)?.message ?? msg; } catch { /* corpo não é JSON */ }

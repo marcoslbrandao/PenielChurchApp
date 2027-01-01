@@ -13,6 +13,7 @@ import { useTheme } from '../lib/theme';
 import { supabase } from '../lib/supabase';
 import { formatarTamanho, type Compartilhado } from '../lib/chatGeral';
 import { enviarCompartilhado, TEXTO_CHAT_MAX } from '../lib/chatAnexos';
+import { textoDoProgresso, type ProgressoVideo } from '../lib/videoDoChat';
 import { primeiroLinkDeImagem } from '../lib/links';
 import { baixarImagemDoLink } from '../lib/imagemDoLink';
 import ChatGeralModal from './ChatGeralModal';
@@ -66,6 +67,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
   const [escolhido, setEscolhido] = useState<Destino | null>(null);
   const [legenda, setLegenda] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [progVideo, setProgVideo] = useState<ProgressoVideo | null>(null);
   const [meuNome, setMeuNome] = useState('Membro');
   // Chat da Igreja: o conteúdo segue para o ChatGeralModal.
   const [chatIgrejaAberto, setChatIgrejaAberto] = useState(false);
@@ -234,6 +236,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
         autorId: user.id,
         arquivo: conteudo?.arquivo,
         texto: legenda,
+        onProgresso: setProgVideo,
         inserir: async (campos) => {
           const { error } = ehBanda
             ? await supabase.from('banda_chat_mensagens').insert({ autor_id: user.id, autor_nome: meuNome, ...campos })
@@ -247,6 +250,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
     } catch (e: any) {
       Alert.alert(t('chatGeral.erroEnviar'), e?.message ?? t('chatGeral.erroEnviarTexto'));
     } finally {
+      setProgVideo(null);
       setEnviando(false);
     }
   };
@@ -331,7 +335,7 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
                     disabled={enviando || (!arq && !legenda.trim())}
                   >
                     {enviando
-                      ? <ActivityIndicator color="#fff" />
+                      ? <><ActivityIndicator color="#fff" />{progVideo && <Text style={st.enviarTexto}>{textoDoProgresso(t, progVideo)}</Text>}</>
                       : <><Ionicons name="send" size={16} color="#fff" /><Text style={st.enviarTexto}>{t('compartilhar.enviar')}</Text></>}
                   </TouchableOpacity>
                 </>

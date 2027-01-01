@@ -23,9 +23,10 @@ import { supabase } from './supabase';
 import { BUCKET_AUDIO, duracaoDoAudio } from './chatAudio';
 import {
   formatoDaImagem, prepararImagem, formatoDoArquivo, binarioTemSeletorDeArquivos,
-  escolherArquivo, tamanhoLocal, VIDEO_MAX_SEGUNDOS, VIDEO_MAX_MB, ARQUIVO_MAX_MB,
+  escolherArquivo, tamanhoLocal, VIDEO_MAX_SEGUNDOS, ARQUIVO_MAX_MB,
   type ArquivoEscolhido, type Compartilhado,
 } from './chatGeral';
+import { enviarVideoDoChat, type ProgressoVideo } from './videoDoChat';
 
 export type TipoAnexo = 'imagem' | 'video' | 'arquivo';
 
@@ -168,26 +169,17 @@ async function enviarImagem(o: Opcoes, a: ImagePicker.ImagePickerAsset) {
 }
 
 async function enviarVideo(o: Opcoes, a: ImagePicker.ImagePickerAsset) {
-  const duracaoMs = Math.round(a.duration ?? 0);
-  if (duracaoMs > VIDEO_MAX_SEGUNDOS * 1000 + 4000) {
-    Alert.alert(o.t('chatGeral.videoLongoTitulo'), o.t('chatGeral.videoLongo'));
-    return;
-  }
-  const tamanho = a.fileSize ?? (await tamanhoLocal(a.uri));
-  if (tamanho && tamanho > VIDEO_MAX_MB * 1024 * 1024) {
-    Alert.alert(o.t('chatGeral.arquivoGrandeTitulo'), o.t('chatGeral.arquivoGrande', { mb: VIDEO_MAX_MB }));
-    return;
-  }
-  const doUri = a.uri.split('?')[0].split('.').pop()?.toLowerCase();
-  const ehMov = doUri === 'mov' || (a.mimeType ?? '').includes('quicktime');
-  const contentType = ehMov ? 'video/quicktime' : 'video/mp4';
-  await finalizar(o, async () => ({
-    midia_tipo: 'video',
-    midia_path: await subir(o.prefixo, o.autorId, a.uri, ehMov ? 'mov' : 'mp4', contentType, false),
-    midia_nome: null, midia_tamanho: tamanho ?? null, midia_mime: contentType,
-    midia_largura: a.width || null, midia_altura: a.height || null,
-    midia_duracao_ms: Math.min(VIDEO_MAX_SEGUNDOS * 1000 + 5000, Math.max(1, duracaoMs || 1)),
-  }));
+  await finalizar(o, async () => {
+    const v = await enviarVideoDoChat({
+      t: o.t, uri: a.uri, mime: a.mimeType, tamanho: a.fileSize, duracaoMs: a.duration,
+      autorId: o.autorId, destino: { bucket: BUCKET_AUDIO, prefixo: o.prefixo },
+    });
+    return {
+      midia_tipo: 'video', midia_path: v.caminho,
+      midia_nome: null, midia_tamanho: v.tamanho, midia_mime: v.contentType,
+      midia_largura: a.width || null, midia_altura: a.height || null, midia_duracao_ms: v.duracaoMs,
+    };
+  });
 }
 
 async function enviarDocumento(o: Opcoes, arq: ArquivoEscolhido) {
@@ -220,7 +212,7 @@ export function abrirMenuDeAnexo(o: Opcoes, titulo: string) {
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
       quality: 0.7,
-      videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality,
+      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
       videoMaxDuration: VIDEO_MAX_SEGUNDOS,
     });
     const a = !r.canceled ? r.assets?.[0] : undefined;
@@ -272,6 +264,8 @@ export async function enviarCompartilhado(o: {
   arquivo: Compartilhado['arquivo'] | null | undefined;
   /** Legenda (com arquivo) ou a mensagem (só texto/link). */
   texto: string;
+  /** Andamento do vídeo (compactar e subir). */
+  onProgresso?: (p: ProgressoVideo) => void;
   inserir: (campos: Partial<CamposAnexo> & { texto: string }) => Promise<void>;
 }): Promise<void> {
   const tx = o.texto.trim();
@@ -292,17 +286,14 @@ export async function enviarCompartilhado(o: {
       midia_largura: img.width ?? a.largura ?? null, midia_altura: img.height ?? a.altura ?? null, midia_duracao_ms: null,
     };
   } else if (mime.startsWith('video/')) {
-    const duracaoMs = Math.round(a.duracaoMs ?? 0);
-    if (duracaoMs > VIDEO_MAX_SEGUNDOS * 1000 + 4000) throw new Error(o.t('chatGeral.videoLongo'));
-    const tamanho = a.tamanho ?? (await tamanhoLocal(a.uri));
-    if (tamanho && tamanho > VIDEO_MAX_MB * 1024 * 1024) throw new Error(o.t('chatGeral.arquivoGrande', { mb: VIDEO_MAX_MB }));
-    const ehMov = mime.includes('quicktime') || /\.mov$/i.test(a.uri);
-    const contentType = ehMov ? 'video/quicktime' : 'video/mp4';
+    const v = await enviarVideoDoChat({
+      t: o.t, uri: a.uri, mime: a.mime, tamanho: a.tamanho, duracaoMs: a.duracaoMs,
+      autorId: o.autorId, destino: { bucket: BUCKET_AUDIO, prefixo: o.prefixo }, onProgresso: o.onProgresso,
+    });
     campos = {
-      midia_tipo: 'video', midia_path: await subir(o.prefixo, o.autorId, a.uri, ehMov ? 'mov' : 'mp4', contentType, false),
-      midia_nome: null, midia_tamanho: tamanho ?? null, midia_mime: contentType,
-      midia_largura: a.largura ?? null, midia_altura: a.altura ?? null,
-      midia_duracao_ms: Math.min(VIDEO_MAX_SEGUNDOS * 1000 + 5000, Math.max(1, duracaoMs || 1)),
+      midia_tipo: 'video', midia_path: v.caminho,
+      midia_nome: null, midia_tamanho: v.tamanho, midia_mime: v.contentType,
+      midia_largura: a.largura ?? null, midia_altura: a.altura ?? null, midia_duracao_ms: v.duracaoMs,
     };
   } else {
     const formato = formatoDoArquivo(a.nome, a.mime);

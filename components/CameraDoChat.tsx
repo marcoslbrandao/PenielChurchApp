@@ -20,6 +20,8 @@ import { useGravacaoComLigacao } from '../lib/gravacaoVideo';
 const KeepAwake = requireOptionalNativeModule<{ activate(tag: string): Promise<void>; deactivate(tag: string): Promise<void> }>('ExpoKeepAwake');
 const TAG_TELA = 'peniel-camera-chat';
 const SEGURAR_MS = 280;
+const MINIMO_MS = 900;
+const espera = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms));
 const p2 = (n: number) => String(n).padStart(2, '0');
 
 export type Capturado =
@@ -47,6 +49,9 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
   const inicio = useRef(0);
   const timerSegurar = useRef<ReturnType<typeof setTimeout> | null>(null);
   const segurando = useRef(false);
+  // Estado de verdade para os toques (o `gravando` do render chega atrasado).
+  const gravandoRef = useRef(false);
+  const ocupada = useRef(false);
   const esperandoPronta = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -61,6 +66,9 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
       if (!permMic?.granted) await pedirMic();
     })();
   }, [visivel]);
+
+  // Na prévia a câmera sai da tela; ao refazer, espera ela avisar de novo.
+  useEffect(() => { if (previa) setPronta(false); }, [previa]);
 
   useEffect(() => {
     if (!visivel || !KeepAwake) return;
@@ -99,39 +107,70 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
       const m = await pedirMic();
       if (!m?.granted) { Alert.alert(t('chatGeral.permissaoMicrofone')); return; }
     }
-    const gravarAgora = async () => {
-      if (!camera.current || !segurando.current) { setModo('picture'); return; }
-      inicio.current = Date.now();
-      setSeg(0);
-      setGravando(true);
-      try {
-        const r = await camera.current.recordAsync({
-          maxDuration: maxSegundos,
-          ...(Platform.OS === 'ios' ? { codec: 'avc1' as const } : {}),
-        });
-        const duracaoMs = fim() - inicio.current;
-        setGravando(false);
-        setModo('picture');
-        if (r?.uri && duracaoMs > 600) setPrevia({ tipo: 'video', uri: r.uri, duracaoMs });
-      } catch (e: any) {
-        setGravando(false);
-        setModo('picture');
-        Alert.alert(t('chatGeral.erroEnviar'), String(e?.message ?? ''));
-      }
-    };
-    if (modo === 'video' && pronta) { gravarAgora(); return; }
-    // Troca a câmera para vídeo e grava assim que ela avisar que está pronta.
-    esperandoPronta.current = gravarAgora;
-    setPronta(false);
+    // Troca a câmera para vídeo e espera ela aceitar (01/01/2027). No iPhone o
+    // onCameraReady só avisa UMA vez, ao abrir: esperar por ele de novo deixava
+    // o vídeo sem nunca começar. Lá basta um respiro para a troca; no Android o
+    // aviso vem de novo (com um limite, para nunca ficar preso).
     setModo('video');
+    if (Platform.OS === 'ios') await espera(450);
+    else {
+      await Promise.race([new Promise<void>(ok => { esperandoPronta.current = ok; }), espera(2000)]);
+      esperandoPronta.current = null;
+    }
+    if (!segurando.current || !camera.current) { setModo('picture'); return; }
+    setSeg(0);
+    gravandoRef.current = true;
+    setGravando(true);
+    try {
+      let r: { uri: string } | undefined;
+      for (let tentativa = 1; ; tentativa++) {
+        inicio.current = Date.now();
+        try {
+          r = await camera.current.recordAsync({
+            maxDuration: maxSegundos,
+            ...(Platform.OS === 'ios' ? { codec: 'avc1' as const } : {}),
+          });
+          break;
+        } catch (e) {
+          // Falhou logo na largada: a câmera ainda estava trocando de modo.
+          const naLargada = Date.now() - inicio.current < 1500;
+          if (!naLargada || tentativa >= 4 || !segurando.current || !camera.current) throw e;
+          await espera(300);
+        }
+      }
+      const duracaoMs = fim() - inicio.current;
+      if (r?.uri && duracaoMs > 600) setPrevia({ tipo: 'video', uri: r.uri, duracaoMs });
+    } catch (e: any) {
+      // Soltou antes de a câmera começar: não é erro, só volta para a foto.
+      // Depois disso, avisa sempre: a pessoa perdeu uma gravação.
+      if (segurando.current || Date.now() - inicio.current > 1500) Alert.alert(t('chatGeral.erroEnviar'), String(e?.message ?? ''));
+    } finally {
+      gravandoRef.current = false;
+      setGravando(false);
+      setModo('picture');
+    }
+  };
+
+  // Parar cedo demais não pega (a câmera ainda não começou) e o vídeo seguiria
+  // gravando sozinho: espera completar o mínimo.
+  const pararVideo = () => {
+    const falta = MINIMO_MS - (Date.now() - inicio.current);
+    const parar = () => { if (gravandoRef.current) camera.current?.stopRecording(); };
+    if (falta > 0) setTimeout(parar, falta); else parar();
   };
 
   const pressionar = () => {
-    if (!pronta || previa) return;
+    if (gravandoRef.current) { pararVideo(); return; }
+    if (!pronta || previa || ocupada.current) return;
     segurando.current = true;
-    timerSegurar.current = setTimeout(() => { timerSegurar.current = null; comecarVideo(); }, SEGURAR_MS);
+    timerSegurar.current = setTimeout(() => {
+      timerSegurar.current = null;
+      ocupada.current = true;
+      comecarVideo().finally(() => { ocupada.current = false; });
+    }, SEGURAR_MS);
   };
   const soltar = () => {
+    if (!segurando.current) return;
     segurando.current = false;
     if (timerSegurar.current) {
       // Soltou antes do tempo: foi um toque — foto.
@@ -140,8 +179,7 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
       tirarFoto();
       return;
     }
-    esperandoPronta.current = null;
-    if (gravando) camera.current?.stopRecording();
+    if (gravandoRef.current) pararVideo();
   };
 
   const liberado = !!permCam?.granted;
@@ -207,7 +245,9 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
               {!gravando && <Text style={s.dica}>{t('cameraChat.dica')}</Text>}
               <View style={s.linha}>
                 <View style={{ width: 52 }} />
-                <Pressable onPressIn={pressionar} onPressOut={soltar} disabled={!pronta && !gravando}
+                {/* Nunca desligar o botão com o dedo nele: o toque se perdia. A folga
+                    grande deixa o dedo escorregar sem parar o vídeo. */}
+                <Pressable onPressIn={pressionar} onPressOut={soltar} pressRetentionOffset={300}
                   style={[s.gatilhoFora, gravando && { borderColor: '#E53935', transform: [{ scale: 1.18 }] }]}
                   accessibilityLabel={t('cameraChat.dica')}>
                   <View style={gravando ? s.gatilhoGravando : s.gatilho} />

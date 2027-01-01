@@ -20,7 +20,7 @@ import {
   type MensagemGeral, type Reacao, REACOES,
   enviarArquivo, formatoDaImagem, urlDaMidia, urlGuardada, preCarregarUrls, apagarMidia,
   marcarComoLido, horaCurta, chaveDoDia, rotuloDoDia,
-  VIDEO_MAX_SEGUNDOS, VIDEO_MAX_MB, ARQUIVO_MAX_MB,
+  VIDEO_MAX_SEGUNDOS, ARQUIVO_MAX_MB,
   formatoDoArquivo, anexoEhAudio, formatarTamanho, binarioTemSeletorDeArquivos, escolherArquivo, tamanhoLocal,
   prepararImagem, type ArquivoEscolhido, type Compartilhado,
 } from '../lib/chatGeral';
@@ -34,6 +34,7 @@ import { registrarChatAberto } from '../lib/chatAberto';
 import BotaoNegrito from './BotaoNegrito';
 import EscolherEmoji from './EscolherEmoji';
 import MemesModal from './MemesModal';
+import { enviarVideoDoChat, textoDoProgresso, ehArquivoDeVideo, type ProgressoVideo } from '../lib/videoDoChat';
 import { memeParaEnviar, salvarMemeDeUrl, MEME_VIDEO_MAX_SEGUNDOS, type Meme } from '../lib/memes';
 import { gifParaEnviar, type Gif } from '../lib/gifs';
 import { colarDisponivel, temImagemParaColar, colarImagem } from '../lib/colarImagem';
@@ -209,6 +210,7 @@ export default function ChatGeralModal({
   const [loading, setLoading] = useState(true);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [progVideo, setProgVideo] = useState<ProgressoVideo | null>(null);
   const [respondendo, setRespondendo] = useState<MensagemGeral | null>(null);
   const [menuDe, setMenuDe] = useState<MensagemGeral | null>(null);
   // Memes salvos (12/11/2026).
@@ -715,33 +717,31 @@ export default function ChatGeralModal({
   const erroDeEnvio = (e: any) =>
     Alert.alert(t('chatGeral.erroEnviar'), e?.message ?? t('chatGeral.erroEnviarTexto'));
 
-  // Vídeo da galeria: até 5 minutos e 50 MB (limite do Supabase). No iPhone o
-  // sistema converte para H.264 em qualidade média (~480p), que toca em
-  // qualquer celular: 5 min ficam em ~20–30 MB. 720p estourava os 50 MB.
+  // Vídeo: até 5 minutos e 500 MB no original. O app compacta no celular (720p)
+  // antes de subir e mostra o andamento (lib/videoDoChat.ts, 01/01/2027).
   // comoGif (18/12/2026): GIF em vídeo dos Meus — o nome termina em .gif.mp4
   // e a conversa o mostra mudo e em repetição (GifDaMensagem).
   const enviarVideo = async (asset: MidiaLocal, comoGif = false): Promise<boolean> => {
-    const duracaoMs = Math.round(asset.duration ?? 0);
-    if (duracaoMs > VIDEO_MAX_SEGUNDOS * 1000 + 4000) {
-      Alert.alert(t('chatGeral.videoLongoTitulo'), t('chatGeral.videoLongo'));
-      return false;
-    }
-    const tamanho = asset.fileSize ?? (await tamanhoLocal(asset.uri));
-    if (tamanho && tamanho > VIDEO_MAX_MB * 1024 * 1024) {
-      Alert.alert(t('chatGeral.arquivoGrandeTitulo'), t('chatGeral.arquivoGrande', { mb: VIDEO_MAX_MB }));
-      return false;
-    }
-    const doUri = asset.uri.split('?')[0].split('.').pop()?.toLowerCase();
-    const ehMov = doUri === 'mov' || (asset.mimeType ?? '').includes('quicktime');
     setEnviando(true);
     let caminho: string | null = null;
     try {
-      caminho = await enviarArquivo(asset.uri, userId, `${comoGif ? 'gif.' : ''}${ehMov ? 'mov' : 'mp4'}`, ehMov ? 'video/quicktime' : 'video/mp4', false, destinoUpload);
+      let duracao = Math.max(1, Math.round(asset.duration ?? 0));
+      if (comoGif) {
+        const ehMov = /\.mov$/i.test(asset.uri.split('?')[0]) || (asset.mimeType ?? '').includes('quicktime');
+        caminho = await enviarArquivo(asset.uri, userId, ehMov ? 'gif.mov' : 'gif.mp4', ehMov ? 'video/quicktime' : 'video/mp4', false, destinoUpload);
+      } else {
+        const v = await enviarVideoDoChat({
+          t, uri: asset.uri, mime: asset.mimeType, tamanho: asset.fileSize, duracaoMs: asset.duration,
+          autorId: userId, destino: destinoUpload, onProgresso: setProgVideo,
+        });
+        caminho = v.caminho;
+        duracao = v.duracaoMs;
+      }
       const legenda = comoGif ? '' : texto.trim();
       await inserir({
         tipo: 'video', texto: legenda, midia_path: caminho,
         midia_largura: asset.width || null, midia_altura: asset.height || null,
-        duracao_ms: Math.min(VIDEO_MAX_SEGUNDOS * 1000 + 5000, Math.max(1, duracaoMs || 1)),
+        duracao_ms: duracao,
       });
       if (legenda) setTexto('');
       return true;
@@ -750,6 +750,7 @@ export default function ChatGeralModal({
       erroDeEnvio(e);
       return false;
     } finally {
+      setProgVideo(null);
       setEnviando(false);
     }
   };
@@ -798,7 +799,10 @@ export default function ChatGeralModal({
       erroDeEnvio(e);
       return;
     }
-    if (arq) enviarDocumento(arq, true);
+    if (!arq) return;
+    // Vídeo escolhido em "Arquivo" vai como vídeo (antes era recusado).
+    if (ehArquivoDeVideo(arq.nome, arq.mime)) enviarVideo({ uri: arq.uri, mimeType: arq.mime, fileSize: arq.tamanho });
+    else enviarDocumento(arq, true);
   };
 
   // Envia o que chegou pelo menu Compartilhar (o texto do campo vai de legenda).
@@ -823,7 +827,9 @@ export default function ChatGeralModal({
     const r = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images', 'videos'],
       quality: 0.7,
-      videoExportPreset: ImagePicker.VideoExportPreset.MediumQuality,
+      // iPhone: 720p pelo próprio sistema, que também acerta as cores do HDR
+      // (era MediumQuality, ~480p).
+      videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720,
       videoMaxDuration: VIDEO_MAX_SEGUNDOS,
     });
     const a = !r.canceled ? r.assets?.[0] : undefined;
@@ -1550,6 +1556,19 @@ export default function ChatGeralModal({
                 </TouchableOpacity>
               ) : <LinhaDaLista item={item} desenhar={desenharLinha} />}
             />
+          )}
+
+          {progVideo && (
+            <View style={cs.respondendoBar}>
+              <Ionicons name={progVideo.fase === 'compactando' ? 'contract' : 'cloud-upload'} size={22} color={COR} />
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text style={cs.respondendoNome} numberOfLines={1}>{textoDoProgresso(t, progVideo)}</Text>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: C.chipBg, overflow: 'hidden' }}>
+                  <View style={{ height: 5, borderRadius: 3, width: `${progVideo.pct}%`, backgroundColor: COR }} />
+                </View>
+                <Text style={cs.respondendoTexto} numberOfLines={1}>{t('chatGeral.videoNaoFeche')}</Text>
+              </View>
+            </View>
           )}
 
           {pendente && (

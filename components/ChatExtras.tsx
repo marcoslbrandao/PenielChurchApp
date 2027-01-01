@@ -147,10 +147,11 @@ export function EnqueteCartao({ id, cor, corTexto, corSuave, corTrilho, onLongPr
         </Text>
       </TouchableOpacity>
       <Modal visible={verNomes} transparent animationType="fade" onRequestClose={() => setVerNomes(false)}>
-        <Pressable style={st.fundo} onPress={() => setVerNomes(false)}>
-          <Pressable style={st.cartaoBranco} onPress={() => {}}>
+        <View style={st.fundo}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setVerNomes(false)} />
+          <View style={[st.cartaoBranco, { maxHeight: '85%' }]}>
             <Text style={st.tituloEscuro}>📊 {e.pergunta}</Text>
-            <ScrollView style={{ maxHeight: 420 }}>
+            <ScrollView style={{ maxHeight: 420, flexShrink: 1 }}>
               {e.opcoes.map((o, i) => (
                 <View key={i} style={{ paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#ddd' }}>
                   <Text style={{ fontWeight: '800', color: '#111' }}>{o.texto} · {o.votos}</Text>
@@ -161,8 +162,8 @@ export function EnqueteCartao({ id, cor, corTexto, corSuave, corTrilho, onLongPr
             <TouchableOpacity onPress={() => setVerNomes(false)} style={{ alignSelf: 'flex-end', padding: 10 }}>
               <Text style={{ color: cor, fontWeight: '800' }}>OK</Text>
             </TouchableOpacity>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </Pressable>
   );

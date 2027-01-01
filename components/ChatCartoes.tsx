@@ -230,10 +230,11 @@ function NomesModal({ visivel, titulo, cor, grupos, onFechar }: {
 }) {
   return (
     <Modal visible={visivel} transparent animationType="fade" onRequestClose={onFechar}>
-      <Pressable style={st.fundo} onPress={onFechar}>
-        <Pressable style={st.cartaoBranco} onPress={() => {}}>
+      <View style={st.fundo}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onFechar} />
+        <View style={[st.cartaoBranco, { maxHeight: '85%' }]}>
           <Text style={st.tituloEscuro} numberOfLines={2}>{titulo}</Text>
-          <ScrollView style={{ maxHeight: 420 }}>
+          <ScrollView style={{ maxHeight: 420, flexShrink: 1 }}>
             {grupos.map((g, i) => (
               <View key={i} style={{ paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#ddd' }}>
                 <Text style={{ fontWeight: '800', color: '#111' }}>{g.rotulo} · {g.nomes.length}</Text>
@@ -244,8 +245,8 @@ function NomesModal({ visivel, titulo, cor, grupos, onFechar }: {
           <TouchableOpacity onPress={onFechar} style={{ alignSelf: 'flex-end', padding: 10 }}>
             <Text style={{ color: cor, fontWeight: '800' }}>OK</Text>
           </TouchableOpacity>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

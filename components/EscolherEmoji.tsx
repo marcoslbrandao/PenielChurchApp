@@ -57,8 +57,9 @@ export default function EscolherEmoji({ visivel, isDark, cor, onEscolher, onFech
 
   return (
     <Modal visible={visivel} transparent animationType="slide" onRequestClose={onFechar}>
-      <Pressable style={st.fundo} onPress={onFechar}>
-        <Pressable style={[st.folha, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom, 10) }]} onPress={() => {}}>
+      <View style={st.fundo}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onFechar} />
+        <View style={[st.folha, { backgroundColor: bg, paddingBottom: Math.max(insets.bottom, 10) }]}>
           <View style={st.topo}>
             <Text style={[st.titulo, { color: texto }]}>{t('chatGeral.escolherEmoji')}</Text>
             <TouchableOpacity onPress={onFechar} hitSlop={10}>
@@ -85,8 +86,8 @@ export default function EscolherEmoji({ visivel, isDark, cor, onEscolher, onFech
               </TouchableOpacity>
             )}
           />
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

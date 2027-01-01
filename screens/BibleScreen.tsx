@@ -907,7 +907,8 @@ export default function BibleScreen() {
 
       {/* Modal versões */}
       <Modal visible={modalVersoes} transparent animationType="slide" onRequestClose={() => setModalVersoes(false)}>
-        <TouchableOpacity style={styles.modalFundo} activeOpacity={1} onPress={() => setModalVersoes(false)}>
+        <View style={styles.modalFundo}>
+          <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setModalVersoes(false)} />
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitulo}>{t('biblia.escolherVersao')}</Text>
@@ -944,7 +945,7 @@ export default function BibleScreen() {
               <View style={{ height: 30 }} />
             </ScrollView>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
 
       <ScrollView showsVerticalScrollIndicator={false}>

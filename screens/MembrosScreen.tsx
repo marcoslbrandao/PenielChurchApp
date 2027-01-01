@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  View, Text, StyleSheet, ScrollView, FlatList, TouchableOpacity,
   TextInput, Modal, Alert, StatusBar, Platform,
   KeyboardAvoidingView, ActivityIndicator, RefreshControl,
   Linking, Image,
@@ -510,7 +510,7 @@ function TelefoneField({ label, value, onChange, paisPadrao }: {
             style={fm.fieldInput} placeholder={t('membros.buscarPaisOuDdi')} placeholderTextColor={C.textDim}
             value={busca} onChangeText={setBusca}
           />
-          <ScrollView style={{ maxHeight: 200, marginTop: 6 }} keyboardShouldPersistTaps="handled">
+          <ScrollView nestedScrollEnabled style={{ maxHeight: 200, marginTop: 6 }} keyboardShouldPersistTaps="handled">
             {opcoes.slice(0, 40).map(p => (
               <TouchableOpacity key={p.iso2} style={fm.familiaOpcao} onPress={() => trocarPais(p)}>
                 <Text style={fm.familiaOpcaoText}>{bandeira(p.iso2)}  {p.nome}  (+{p.ddi})</Text>
@@ -551,7 +551,7 @@ function PaisEnderecoField({ label, value, onChange }: {
             style={fm.fieldInput} placeholder={t('membros.buscarPais')} placeholderTextColor={C.textDim}
             value={busca} onChangeText={setBusca}
           />
-          <ScrollView style={{ maxHeight: 200, marginTop: 6 }} keyboardShouldPersistTaps="handled">
+          <ScrollView nestedScrollEnabled style={{ maxHeight: 200, marginTop: 6 }} keyboardShouldPersistTaps="handled">
             {opcoes.slice(0, 40).map(p => (
               <TouchableOpacity key={p.iso2} style={fm.familiaOpcao} onPress={() => { onChange(p.nome); setExpandido(false); setBusca(''); }}>
                 <Text style={fm.familiaOpcaoText}>{bandeira(p.iso2)} {p.nome}</Text>
@@ -1607,18 +1607,23 @@ export default function MembrosScreen() {
           <Text style={{ color: C.textMuted, marginTop: 12 }}>{t('membros.carregandoMembros')}</Text>
         </View>
       ) : (
-        <ScrollView
+        // FlatList (01/01/2027): monta só quem está perto da tela; com todos os
+        // membros montados de uma vez a rolagem pesava.
+        <FlatList
+          data={filtered}
+          keyExtractor={m => m.id}
+          initialNumToRender={14}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={s.list}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchMembros(); }} />}
-        >
-          {filtered.length === 0 && !mostraContasSemFicha ? (
+          ListEmptyComponent={mostraContasSemFicha ? null : (
             <View style={s.empty}>
               <Ionicons name="people-outline" size={40} color={C.textDim} />
               <Text style={s.emptyText}>{membros.length === 0 ? 'Nenhum membro cadastrado ainda' : 'Nenhum membro encontrado'}</Text>
             </View>
-          ) : (
-            filtered.map(m => (
-              <TouchableOpacity key={m.id} style={s.memberCard} onPress={() => setDetailMembro(m)} activeOpacity={0.75}>
+          )}
+          renderItem={({ item: m }) => (
+              <TouchableOpacity style={s.memberCard} onPress={() => setDetailMembro(m)} activeOpacity={0.75}>
                 <View style={[s.memberAvatar, { backgroundColor: statusColor(statusEfetivo(m)) + '22' }]}>
                   {m.profile_id && fotos[m.profile_id] ? (
                     <Image source={{ uri: fotos[m.profile_id] }} style={s.memberFoto} />
@@ -1656,10 +1661,8 @@ export default function MembrosScreen() {
                   </View>
                 </View>
               </TouchableOpacity>
-            ))
           )}
-
-          {mostraContasSemFicha && (
+          ListFooterComponent={!mostraContasSemFicha ? null : (
             <View style={{ marginTop: filtered.length > 0 ? 18 : 0 }}>
               {/* Dois grupos (Marcos, 16/10): quem VISITOU A IGREJA (bate com
                   um registro da Recepção) vem primeiro — é com quem a igreja
@@ -1724,7 +1727,7 @@ export default function MembrosScreen() {
               })}
             </View>
           )}
-        </ScrollView>
+        />
       )}
 
       <MembroFormModal

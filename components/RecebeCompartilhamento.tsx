@@ -275,8 +275,9 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
       <Modal visible={!!destinos} transparent animationType="slide" onRequestClose={fecharFolha}>
         <View ref={folhaRef} collapsable={false} style={{ flex: 1, paddingBottom: folgaTeclado }}>
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <Pressable style={st.fundo} onPress={enviando ? undefined : fecharFolha}>
-            <Pressable style={[st.folha, { backgroundColor: C.bg, paddingBottom: 16 + insets.bottom }]} onPress={() => {}}>
+          <View style={st.fundo}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={enviando ? undefined : fecharFolha} />
+            <View style={[st.folha, { backgroundColor: C.bg, paddingBottom: 16 + insets.bottom }]}>
               {/* Prévia do que chegou */}
               <View style={[st.previa, { backgroundColor: C.campo }]}>
                 <Ionicons name={iconeArquivo} size={22} color={COR_IGREJA} />
@@ -335,8 +336,8 @@ export default function RecebeCompartilhamento({ irParaLogin }: { irParaLogin: (
                   </TouchableOpacity>
                 </>
               )}
-            </Pressable>
-          </Pressable>
+            </View>
+          </View>
         </KeyboardAvoidingView>
         </View>
       </Modal>

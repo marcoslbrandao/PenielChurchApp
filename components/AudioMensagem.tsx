@@ -129,7 +129,8 @@ export default function AudioMensagem({
       // Alto-falante ou ouvido, conforme o botão da bolha (lib/saidaAudio).
       await aplicarSaida();
       const url = await (obterUrl ?? urlDoAudio)(caminho);
-      const novo = createAudioPlayer({ uri: url }, { updateInterval: 250 });
+      // Áudio curto: atualiza mais vezes, para a bolinha deslizar sem saltos.
+      const novo = createAudioPlayer({ uri: url }, { updateInterval: total > 0 && total <= 60 ? 100 : 250 });
       guardarPlayerDoChat(caminho, novo);
       playerRef.current = novo;
       assinar(novo);

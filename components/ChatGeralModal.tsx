@@ -1183,6 +1183,13 @@ export default function ChatGeralModal({
   };
 
   // ── Bolha ─────────────────────────────────────────────────────────────────
+  // Rolagem leve (01/01/2027): digitar, abrir um menu ou o "online" redesenhava
+  // todas as bolhas, e a lista engasgava. Agora a linha só é redesenhada quando
+  // muda algo que ela mostra (as dependências de `desenharLinha`). Por isso as
+  // funções vão pela ref: a bolha guardada chama sempre a versão atual.
+  // Ao usar um estado NOVO dentro de renderMensagem, acrescentar nas dependências.
+  const acoes = useRef({ responder, reagir, abrirVersiculoDoCartao, abrirReferencia, irParaFora });
+  acoes.current = { responder, reagir, abrirVersiculoDoCartao, abrirReferencia, irParaFora };
   const renderMensagem = (m: MensagemGeral) => {
     const minha = m.autor_id === userId;
     const corTexto = minha ? MB.texto : C.text;
@@ -1198,15 +1205,18 @@ export default function ChatGeralModal({
     const lida = comTiques && minha && !!lidoAte && new Date(lidoAte).getTime() >= new Date(m.created_at).getTime();
     const ehEnquete = !!m.enquete_id;
     const ehCartao = !!m.cartao_id;
+    // Áudio (01/01/2027): caixa quase da largura da tela, para a trilha ser
+    // comprida e dar controle fino, mesmo num áudio de poucos segundos.
+    const ehAudio = !!m.midia_path && (m.tipo === 'audio' || (m.tipo === 'arquivo' && anexoEhAudio(m)));
 
     return (
-      <ArrastarParaResponder ativo={!euSilenciado && !buscando} cor={COR} onResponder={() => responder(m)}>
+      <ArrastarParaResponder ativo={!euSilenciado && !buscando} cor={COR} onResponder={() => acoes.current.responder(m)}>
       <View style={[cs.bubbleRow, minha && cs.bubbleRowMine]}>
-        <View style={{ maxWidth: ehEnquete || ehCartao ? '88%' : '80%', alignItems: minha ? 'flex-end' : 'flex-start' }}>
+        <View style={[{ maxWidth: ehEnquete || ehCartao ? '88%' : '80%', alignItems: minha ? 'flex-end' : 'flex-start' }, ehAudio && st.colunaAudio]}>
           <Pressable
             onLongPress={() => { Keyboard.dismiss(); setMenuDe(m); }}
             delayLongPress={300}
-            style={[cs.bubble, minha ? { backgroundColor: MB.bg } : cs.bubbleOther, ehFoto && cs.bubbleFoto,
+            style={[cs.bubble, minha ? { backgroundColor: MB.bg } : cs.bubbleOther, ehFoto && cs.bubbleFoto, ehAudio && { alignSelf: 'stretch' },
               ehFigurinha && { backgroundColor: 'transparent', borderWidth: 0, padding: 0 }]}
           >
             {!minha && (
@@ -1316,12 +1326,12 @@ export default function ChatGeralModal({
                 corSuave={minha ? MB.suave : C.textMuted}
                 corTrilho={minha ? MB.trilho : C.bubbleOtherBorder}
                 onLongPress={() => setMenuDe(m)}
-                onAbrirVersiculo={abrirVersiculoDoCartao}
+                onAbrirVersiculo={d => acoes.current.abrirVersiculoDoCartao(d)}
                 onAbrirContato={navigation ? (id, nome) => {
                   if (id === userId) return;
-                  irParaFora('Conversas', { abrirCom: id, nome, em: Date.now() });
+                  acoes.current.irParaFora('Conversas', { abrirCom: id, nome, em: Date.now() });
                 } : undefined}
-                onVerAgenda={navigation ? id => irParaFora('Evento', { id }) : undefined}
+                onVerAgenda={navigation ? id => acoes.current.irParaFora('Evento', { id }) : undefined}
                 onAbrirMapa={temLocalizacao ? (d: any) => setMapaAberto({
                   ponto: d.ao_vivo ? null : { lat: d.lat, lng: d.lng, nome: m.autor_nome || t('localizacao.tituloCurto') },
                 }) : undefined}
@@ -1333,7 +1343,7 @@ export default function ChatGeralModal({
                   style={[cs.bubbleText, { color: corTexto }]}
                   corLink={minha ? MB.link : COR}
                   onLongPress={() => setMenuDe(m)}
-                  onReferencia={abrirReferencia}
+                  onReferencia={r => acoes.current.abrirReferencia(r)}
                   rotuloLerMais={t('chatGeral.lerMais')}
                 />
               </View>
@@ -1362,7 +1372,7 @@ export default function ChatGeralModal({
               {chips.map(c => (
                 <TouchableOpacity
                   key={c.emoji}
-                  onPress={() => reagir(m, c.emoji)}
+                  onPress={() => acoes.current.reagir(m, c.emoji)}
                   onLongPress={() => setInfoDe(m)}
                   delayLongPress={300}
                   style={[cs.chip, { backgroundColor: C.chipBg }, c.minha && { borderColor: COR }]}
@@ -1384,6 +1394,15 @@ export default function ChatGeralModal({
       </ArrastarParaResponder>
     );
   };
+
+  const desenharLinha = useCallback((item: Linha) => item.tipo === 'dia' ? (
+    <View style={cs.diaWrap}>
+      <Text style={[cs.dia, { backgroundColor: C.diaBg }]}>{item.rotulo}</Text>
+    </View>
+  ) : renderMensagem(item.msg), [
+    userId, ehAdmin, fonte, MB, C, cs, COR, whatsapp, isDark, t, obterUrl, navigation, temLocalizacao, comTiques,
+    porId, reacoesPorMsg, denuncias, lidoAte, euSilenciado, buscando, audioAtivo, estrelas,
+  ]);
 
   const podeApagar = (m: MensagemGeral) => m.autor_id === userId || ehAdmin;
 
@@ -1522,15 +1541,14 @@ export default function ChatGeralModal({
                   <Text style={cs.avisoTexto}>{t('chatGeral.avisoGuardado')}</Text>
                 </View>
               )}
-              renderItem={({ item }) => item.tipo === 'dia' ? (
-                <View style={cs.diaWrap}>
-                  <Text style={[cs.dia, { backgroundColor: C.diaBg }]}>{item.rotulo}</Text>
-                </View>
-              ) : buscando ? (
+              initialNumToRender={16}
+              maxToRenderPerBatch={12}
+              updateCellsBatchingPeriod={30}
+              renderItem={({ item }) => item.tipo === 'msg' && buscando ? (
                 <TouchableOpacity activeOpacity={0.8} onPress={() => { const id = item.msg.id; setBuscando(false); setTermo(''); setTimeout(() => irParaMensagem(id), 400); }}>
-                  <View pointerEvents="none">{renderMensagem(item.msg)}</View>
+                  <View pointerEvents="none"><LinhaDaLista item={item} desenhar={desenharLinha} /></View>
                 </TouchableOpacity>
-              ) : renderMensagem(item.msg)}
+              ) : <LinhaDaLista item={item} desenhar={desenharLinha} />}
             />
           )}
 
@@ -1770,9 +1788,10 @@ export default function ChatGeralModal({
 
         {/* ── Menu ao segurar a mensagem ─────────────────────────────────── */}
         <Modal visible={!!menuDe} transparent animationType="fade" onRequestClose={() => setMenuDe(null)}>
-          <Pressable style={cs.menuFundo} onPress={() => setMenuDe(null)}>
+          <View style={cs.menuFundo}>
+            <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuDe(null)} />
             {menuDe && (
-              <Pressable style={cs.menu} onPress={() => {}}>
+              <View style={[cs.menu, { maxHeight: '85%' }]}>
                 <View style={cs.menuReacoes}>
                   {favoritos.map(e => (
                     <TouchableOpacity key={e} onPress={() => reagir(menuDe, e)} style={cs.menuReacao}>
@@ -1784,6 +1803,7 @@ export default function ChatGeralModal({
                     <Ionicons name="add" size={24} color={C.textMuted} />
                   </TouchableOpacity>
                 </View>
+                <ScrollView style={{ flexShrink: 1 }} alwaysBounceVertical={false}>
                 {!euSilenciado && (
                   <ItemMenu icone="arrow-undo-outline" texto={t('chatGeral.responder')} cor={C.text} onPress={() => responder(menuDe)} />
                 )}
@@ -1840,9 +1860,10 @@ export default function ChatGeralModal({
                     onPress={() => alternarSilencio(menuDe)}
                   />
                 )}
-              </Pressable>
+                </ScrollView>
+              </View>
             )}
-          </Pressable>
+          </View>
         </Modal>
 
         <EscolherEmoji
@@ -1918,29 +1939,22 @@ function InfoDaMensagem({ fonte, mensagem, verVistos, C, cs, onFechar }: {
   const reacoes = (linhas ?? []).filter(l => l.tipo === 'reacao');
   const vistos = (linhas ?? []).filter(l => l.tipo === 'visto');
 
-  const Pessoa = ({ l }: { l: LinhaInfo }) => (
-    <View style={st.infoLinha}>
-      <View style={[st.infoAvatar, { backgroundColor: C.chipBg }]}>
-        <Text style={[st.infoInicial, { color: COR }]}>{(l.nome.trim()[0] ?? '?').toUpperCase()}</Text>
-      </View>
-      <Text style={[st.infoNome, { color: C.text }]} numberOfLines={1}>{l.nome}</Text>
-      {l.emoji ? <Text style={{ fontSize: 22 }}>{l.emoji}</Text> : <Ionicons name="checkmark-done" size={18} color={COR} />}
-    </View>
-  );
-
   return (
     <Modal visible={!!mensagem} transparent animationType="slide" onRequestClose={onFechar}>
-      <Pressable style={cs.menuFundo} onPress={onFechar}>
-        <Pressable style={[cs.menu, { maxHeight: '75%', paddingHorizontal: 18 }]} onPress={() => {}}>
+      {/* A área de fechar fica ATRÁS da folha, não em volta (01/01/2027): com a
+          lista dentro de um Pressable, ele disputava o dedo e a rolagem prendia. */}
+      <View style={cs.menuFundo}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={onFechar} />
+        <View style={[cs.menu, { maxHeight: '80%', paddingBottom: 0 }]}>
           {linhas === null ? (
             <ActivityIndicator color={COR} style={{ marginVertical: 30 }} />
           ) : (
-            <ScrollView>
+            <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 34 }}>
               <Text style={[st.infoTitulo, { color: C.text }]}>
                 {t('chatGeral.reacoesTitulo')}{reacoes.length ? ` · ${reacoes.length}` : ''}
               </Text>
               {reacoes.length
-                ? reacoes.map(l => <Pessoa key={`r${l.user_id}`} l={l} />)
+                ? reacoes.map(l => <PessoaDaInfo key={`r${l.user_id}`} l={l} C={C} cor={COR} />)
                 : <Text style={[st.infoVazio, { color: C.textMuted }]}>{t('chatGeral.ninguemReagiu')}</Text>}
 
               {verVistos && (
@@ -1950,17 +1964,38 @@ function InfoDaMensagem({ fonte, mensagem, verVistos, C, cs, onFechar }: {
                   </Text>
                   <Text style={[st.infoExplica, { color: C.textMuted }]}>{t('chatGeral.vistoExplica')}</Text>
                   {vistos.length
-                    ? vistos.map(l => <Pessoa key={`v${l.user_id}`} l={l} />)
+                    ? vistos.map(l => <PessoaDaInfo key={`v${l.user_id}`} l={l} C={C} cor={COR} />)
                     : <Text style={[st.infoVazio, { color: C.textMuted }]}>{t('chatGeral.ninguemViu')}</Text>}
                 </>
               )}
             </ScrollView>
           )}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
+
+// Fora do InfoDaMensagem de propósito: declarado lá dentro, a lista inteira era
+// desmontada e montada a cada redesenho do chat.
+function PessoaDaInfo({ l, C, cor }: { l: LinhaInfo; C: ReturnType<typeof paletaChat>; cor: string }) {
+  return (
+    <View style={st.infoLinha}>
+      <View style={[st.infoAvatar, { backgroundColor: C.chipBg }]}>
+        <Text style={[st.infoInicial, { color: cor }]}>{(l.nome.trim()[0] ?? '?').toUpperCase()}</Text>
+      </View>
+      <Text style={[st.infoNome, { color: C.text }]} numberOfLines={1}>{l.nome}</Text>
+      {l.emoji ? <Text style={{ fontSize: 22 }}>{l.emoji}</Text> : <Ionicons name="checkmark-done" size={18} color={cor} />}
+    </View>
+  );
+}
+
+// Uma linha da conversa: só redesenha se a mensagem ou `desenhar` mudou.
+const LinhaDaLista = React.memo(
+  function LinhaDaLista({ item, desenhar }: { item: Linha; desenhar: (l: Linha) => React.ReactElement }) { return desenhar(item); },
+  (a, b) => a.desenhar === b.desenhar && a.item.id === b.item.id
+    && (a.item.tipo === 'dia' ? b.item.tipo === 'dia' && a.item.rotulo === b.item.rotulo : b.item.tipo === 'msg' && a.item.msg === b.item.msg),
+);
 
 function ItemMenu({ icone, texto, cor, onPress }: { icone: keyof typeof Ionicons.glyphMap; texto: string; cor: string; onPress: () => void }) {
   return (
@@ -2238,7 +2273,8 @@ const st = StyleSheet.create({
   anexoIcone: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   anexoNome: { fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
   anexoSub: { fontSize: 11.5, marginTop: 2 },
-  anexoAudioNome: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: 230 },
+  anexoAudioNome: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  colunaAudio: { width: '94%', maxWidth: 480 },
   anexoAudioTexto: { fontSize: 12.5, fontWeight: '600', flexShrink: 1 },
 });
 

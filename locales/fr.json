@@ -2458,6 +2458,11 @@
     "verAgenda": "Voir dans le calendrier de l’app"
   },
   "pastor": {
+    "jaMarcado": "Déjà prévu ce jour",
+    "nMarcados": "{{n}} déjà prévus",
+    "mesAnterior": "Mois précédent",
+    "mesSeguinte": "Mois suivant",
+    "pronto": "OK",
     "lembrarMe": "Me rappeler avant",
     "convidar": "Inviter par l’app",
     "convidarSub": "Ils reçoivent la notification à l’enregistrement et le rendez-vous entre dans leur calendrier de l’app. Ils voient le titre, le jour, l’heure et le lieu. Ils ne voient ni « Avec qui » ni les notes. Pour un entretien pastoral ou une visite, pas même le titre.",

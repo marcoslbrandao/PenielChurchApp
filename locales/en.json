@@ -2511,6 +2511,11 @@
     "verAgenda": "See in the app calendar"
   },
   "pastor": {
+    "jaMarcado": "Already booked this day",
+    "nMarcados": "{{n}} already booked",
+    "mesAnterior": "Previous month",
+    "mesSeguinte": "Next month",
+    "pronto": "Done",
     "lembrarMe": "Remind me before",
     "convidar": "Invite in the app",
     "convidarSub": "They get a notification when you save, and it goes on their calendar in the app. They see title, day, time and place. They don't see \"With whom\" or notes. For counselling and visits, not even the title.",

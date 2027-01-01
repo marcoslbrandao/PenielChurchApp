@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity, ScrollView, Modal, TextInput, Alert, ActivityIndicator,
-  KeyboardAvoidingView, Platform, Switch, AppState, FlatList, RefreshControl,
+  KeyboardAvoidingView, Platform, Switch, AppState, FlatList, RefreshControl, Keyboard,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ import { useAcesso } from '../lib/acesso';
 import { supabase } from '../lib/supabase';
 import { pedirBiometria } from '../lib/biometria';
 import { mascaraData } from '../lib/eventos';
+import MiniCalendario, { JaMarcados, useOcupados, diaDeBR } from '../components/MiniCalendario';
 import {
   TIPOS, tipoDe, type Compromisso, type Nota, type Lembrete, type PessoaIgreja, type TipoCompromisso,
   souPastor, carregarTudo, salvarCompromisso, apagarCompromisso, statusCompromisso, salvarNota, apagarNota,
@@ -133,8 +134,9 @@ function Convidados({ lista, setLista, lideres, C, s, t }: {
 }
 
 // ─── Compromisso ────────────────────────────────────────────────────────────
-function CompromissoModal({ visivel, inicial, meuId, lideres, C, s, t, onFechar, onSalvo, onAnotar }: {
+function CompromissoModal({ visivel, inicial, meuId, lideres, compromissos, C, s, t, onFechar, onSalvo, onAnotar }: {
   visivel: boolean; inicial: Compromisso | null; meuId: string | null; lideres: Convidavel[];
+  compromissos: Compromisso[];
   C: ThemeColors; s: ReturnType<typeof estilos>; t: any;
   onFechar: () => void; onSalvo: () => void; onAnotar: (c: Compromisso) => void;
 }) {
@@ -143,6 +145,9 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, C, s, t, onFechar,
   const [pessoa, setPessoa] = useState('');
   const [memberId, setMemberId] = useState<string | null>(null);
   const [data, setData] = useState('');
+  const [verCalendario, setVerCalendario] = useState(false);
+  const ocupados = useOcupados(compromissos, inicial?.id);
+  const diaEscolhido = diaDeBR(data);
   const [hora, setHora] = useState('');
   const [horaFim, setHoraFim] = useState('');
   const [local, setLocal] = useState('');
@@ -165,7 +170,7 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, C, s, t, onFechar,
     setLocal(inicial?.local ?? ''); setLembrete(inicial ? inicial.lembrete_min : 60);
     setCompartilhado(!!inicial?.compartilhado);
     setNoCalendario(!!inicial?.no_calendario);
-    idSalvo.current = inicial?.id;
+    idSalvo.current = inicial?.id; setVerCalendario(false);
     setLista([]); setAntes(inicial ? null : []);
     if (!inicial) return;
     let vivo = true;
@@ -284,7 +289,11 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, C, s, t, onFechar,
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1.4 }}>
                 <Text style={s.rotulo}>{t('pastor.data')}</Text>
-                <TextInput style={s.campo} value={data} onChangeText={v => setData(mascaraData(v))} keyboardType="number-pad" placeholder="DD/MM/AAAA" placeholderTextColor={C.textDim} maxLength={10} />
+                <TouchableOpacity style={[s.campo, { flexDirection: 'row', alignItems: 'center', gap: 8 }, verCalendario && { borderColor: COR }]}
+                  onPress={() => { Keyboard.dismiss(); setVerCalendario(v => !v); }} accessibilityRole="button" accessibilityLabel={`${t('pastor.data')}: ${data}`}>
+                  <Ionicons name="calendar-outline" size={17} color={C.icone} />
+                  <Text style={{ fontSize: 15, color: C.text }} numberOfLines={1}>{data}</Text>
+                </TouchableOpacity>
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={s.rotulo}>{t('pastor.hora')}</Text>
@@ -295,6 +304,10 @@ function CompromissoModal({ visivel, inicial, meuId, lideres, C, s, t, onFechar,
                 <TextInput style={s.campo} value={horaFim} onChangeText={v => setHoraFim(mascaraHora(v))} keyboardType="number-pad" placeholder="11:00" placeholderTextColor={C.textDim} maxLength={5} />
               </View>
             </View>
+            {verCalendario && (
+              <MiniCalendario data={data} ocupados={ocupados} cor={COR} C={C} onEscolher={setData} onFechar={() => setVerCalendario(false)} />
+            )}
+            <JaMarcados itens={diaEscolhido ? ocupados.get(diaEscolhido) : undefined} C={C} />
             <Text style={s.rotulo}>{t('pastor.local')}</Text>
             <TextInput style={s.campo} value={local} onChangeText={setLocal} maxLength={200} placeholder={t('pastor.localEx')} placeholderTextColor={C.textDim} />
             <Text style={s.rotulo}>{t('pastor.lembrarMe')}</Text>
@@ -763,7 +776,7 @@ export default function PastorScreen() {
       </TouchableOpacity>
 
       <CompromissoModal
-        visivel={!!compModal} inicial={compModal?.c ?? null} meuId={meuId} lideres={lideres} C={C} s={s} t={t}
+        visivel={!!compModal} inicial={compModal?.c ?? null} meuId={meuId} lideres={lideres} compromissos={compromissos} C={C} s={s} t={t}
         onFechar={() => setCompModal(null)} onSalvo={() => { setCompModal(null); carregar(); }}
         onAnotar={c => { setCompModal(null); setNotaModal({ n: notas.find(n => n.compromisso_id === c.id) ?? null, de: c }); }}
       />

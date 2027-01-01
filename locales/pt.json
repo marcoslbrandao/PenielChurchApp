@@ -2509,6 +2509,11 @@
     "verAgenda": "Ver no calendário do app"
   },
   "pastor": {
+    "jaMarcado": "Já marcado neste dia",
+    "nMarcados": "{{n}} já marcados",
+    "mesAnterior": "Mês anterior",
+    "mesSeguinte": "Próximo mês",
+    "pronto": "Pronto",
     "lembrarMe": "Lembrar-me antes",
     "convidar": "Convidar pelo app",
     "convidarSub": "Recebem a notificação ao salvar, e o compromisso entra no calendário deles no app. Veem título, dia, hora e local. Não veem \"Com quem\" nem anotações. Em aconselhamento e visita, nem o título.",

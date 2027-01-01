@@ -2458,6 +2458,11 @@
     "verAgenda": "Ver en el calendario de la app"
   },
   "pastor": {
+    "jaMarcado": "Ya agendado este día",
+    "nMarcados": "{{n}} ya agendados",
+    "mesAnterior": "Mes anterior",
+    "mesSeguinte": "Mes siguiente",
+    "pronto": "Listo",
     "lembrarMe": "Recordarme antes",
     "convidar": "Invitar por la app",
     "convidarSub": "Reciben la notificación al guardar y el compromiso entra en su calendario de la app. Ven título, día, hora y lugar. No ven \"Con quién\" ni las notas. En consejería y visita, ni el título.",

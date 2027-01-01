@@ -1,7 +1,8 @@
 // components/CameraDoChat.tsx
 //
 // Câmera do chat no estilo WhatsApp (18/12/2026), igual em TODOS os chats:
-//   • toque no botão = foto; segure = grava vídeo (solte para parar);
+//   • toque no botão = foto; segure = começa o vídeo, e pode tirar o dedo;
+//     outro toque para (01/01/2027, pedido do Marcos: segurar cansava);
 //   • virar câmera, flash, tempo da gravação;
 //   • depois de tirar/gravar: prévia com "Enviar" e "Refazer".
 // expo-camera está no app desde a 1.5.3. Só é montado quando o módulo
@@ -19,7 +20,9 @@ import { useGravacaoComLigacao } from '../lib/gravacaoVideo';
 
 const KeepAwake = requireOptionalNativeModule<{ activate(tag: string): Promise<void>; deactivate(tag: string): Promise<void> }>('ExpoKeepAwake');
 const TAG_TELA = 'peniel-camera-chat';
-const SEGURAR_MS = 280;
+// Um pouco mais longo que um toque: o vídeo agora segue sozinho depois que o
+// dedo sai, então um toque lento não pode virar gravação.
+const SEGURAR_MS = 400;
 const MINIMO_MS = 900;
 const espera = (ms: number) => new Promise<void>(ok => setTimeout(ok, ms));
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -117,7 +120,8 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
       await Promise.race([new Promise<void>(ok => { esperandoPronta.current = ok; }), espera(2000)]);
       esperandoPronta.current = null;
     }
-    if (!segurando.current || !camera.current) { setModo('picture'); return; }
+    // Soltar o dedo aqui não cancela: a gravação segue até o próximo toque.
+    if (!camera.current) { setModo('picture'); return; }
     setSeg(0);
     gravandoRef.current = true;
     setGravando(true);
@@ -134,16 +138,14 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
         } catch (e) {
           // Falhou logo na largada: a câmera ainda estava trocando de modo.
           const naLargada = Date.now() - inicio.current < 1500;
-          if (!naLargada || tentativa >= 4 || !segurando.current || !camera.current) throw e;
+          if (!naLargada || tentativa >= 4 || !camera.current) throw e;
           await espera(300);
         }
       }
       const duracaoMs = fim() - inicio.current;
       if (r?.uri && duracaoMs > 600) setPrevia({ tipo: 'video', uri: r.uri, duracaoMs });
     } catch (e: any) {
-      // Soltou antes de a câmera começar: não é erro, só volta para a foto.
-      // Depois disso, avisa sempre: a pessoa perdeu uma gravação.
-      if (segurando.current || Date.now() - inicio.current > 1500) Alert.alert(t('chatGeral.erroEnviar'), String(e?.message ?? ''));
+      Alert.alert(t('chatGeral.erroEnviar'), String(e?.message ?? ''));
     } finally {
       gravandoRef.current = false;
       setGravando(false);
@@ -160,6 +162,7 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
   };
 
   const pressionar = () => {
+    // Gravando: este toque encerra e abre a prévia (Enviar ou Refazer).
     if (gravandoRef.current) { pararVideo(); return; }
     if (!pronta || previa || ocupada.current) return;
     segurando.current = true;
@@ -177,9 +180,8 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
       clearTimeout(timerSegurar.current);
       timerSegurar.current = null;
       tirarFoto();
-      return;
     }
-    if (gravandoRef.current) pararVideo();
+    // Já está gravando: soltar não para.
   };
 
   const liberado = !!permCam?.granted;
@@ -242,14 +244,13 @@ export default function CameraDoChat({ visivel, maxSegundos, onFechar, onEnviar 
               </TouchableOpacity>
             </View>
             <View style={[s.baseCamera, { paddingBottom: insets.bottom + 18 }]}>
-              {!gravando && <Text style={s.dica}>{t('cameraChat.dica')}</Text>}
+              <Text style={s.dica}>{t(gravando ? 'cameraChat.parar' : 'cameraChat.dica')}</Text>
               <View style={s.linha}>
                 <View style={{ width: 52 }} />
-                {/* Nunca desligar o botão com o dedo nele: o toque se perdia. A folga
-                    grande deixa o dedo escorregar sem parar o vídeo. */}
+                {/* Nunca desligar o botão com o dedo nele: o toque se perdia. */}
                 <Pressable onPressIn={pressionar} onPressOut={soltar} pressRetentionOffset={300}
                   style={[s.gatilhoFora, gravando && { borderColor: '#E53935', transform: [{ scale: 1.18 }] }]}
-                  accessibilityLabel={t('cameraChat.dica')}>
+                  accessibilityLabel={t(gravando ? 'cameraChat.parar' : 'cameraChat.dica')}>
                   <View style={gravando ? s.gatilhoGravando : s.gatilho} />
                 </Pressable>
                 <TouchableOpacity style={s.btnRedondo} onPress={() => setFrente(f => !f)} disabled={gravando}>
@@ -276,7 +277,7 @@ const s = StyleSheet.create({
   linha: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', paddingHorizontal: 32 },
   gatilhoFora: { width: 80, height: 80, borderRadius: 40, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   gatilho: { width: 62, height: 62, borderRadius: 31, backgroundColor: 'rgba(255,255,255,0.25)' },
-  gatilhoGravando: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#E53935' },
+  gatilhoGravando: { width: 30, height: 30, borderRadius: 7, backgroundColor: '#E53935' },
   base: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 24 },
   botaoTexto: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 16, paddingVertical: 11, borderRadius: 22 },
   botaoTextoTxt: { color: '#fff', fontWeight: '800', fontSize: 15 },

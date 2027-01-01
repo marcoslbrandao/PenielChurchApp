@@ -25,7 +25,8 @@
       "faixa_other": "{{count}} mensagens agendadas"
   },
   "cameraChat": {
-      "dica": "Toque para foto · segure para vídeo",
+      "dica": "Toque para foto · segure para gravar vídeo",
+      "parar": "Toque para parar",
       "refazer": "Refazer",
       "enviar": "Enviar",
       "videoGravado": "Vídeo gravado ({{t}})"

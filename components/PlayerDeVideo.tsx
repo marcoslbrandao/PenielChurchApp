@@ -8,10 +8,13 @@
 //   no iPhone, Picture-in-Picture. Botão "Salvar" grava o vídeo na galeria.
 // • 04/12/2026 (app 1.7.0): virar o celular deixa o vídeo na horizontal em tela
 //   cheia. O giro só fica liberado enquanto o player está aberto (lib/orientacao).
+// • 01/01/2027: Fechar e Salvar têm um espaço só deles, FORA do vídeo. Por cima
+//   dele, ficavam embolados com os controles do sistema e pareciam cortados.
+//   Em pé: uma faixa no topo. Deitado: uma coluna de cada lado.
 import React, { useEffect, useState } from 'react';
-import { Modal, View, TouchableOpacity, ActivityIndicator, StyleSheet, StatusBar, Linking, Text, Platform } from 'react-native';
+import { Modal, View, TouchableOpacity, ActivityIndicator, StyleSheet, StatusBar, Linking, Text, Platform, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets, initialWindowMetrics } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEvent } from 'expo';
@@ -52,6 +55,14 @@ export default function PlayerDeVideo({ url, onFechar, podeSalvar = true }: {
   url: string | null; onFechar: () => void; podeSalvar?: boolean;
 }) {
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const deitado = width > height;
+  // Dentro de um Modal a margem do topo pode vir zerada: usa a maior conhecida.
+  const margemTopo = deitado ? insets.top
+    : Math.max(insets.top, initialWindowMetrics?.insets.top ?? 0, Platform.OS === 'ios' ? 20 : StatusBar.currentHeight ?? 24);
+  const topoBotao = margemTopo + 14;
+  const lado = Math.max(insets.left, insets.right, BOTAO + 20);
+  const borda = deitado ? (lado - BOTAO) / 2 : 18;
   const { t } = useTranslation();
   const [salvando, setSalvando] = useState(false);
 
@@ -75,12 +86,15 @@ export default function PlayerDeVideo({ url, onFechar, podeSalvar = true }: {
       supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}>
       <StatusBar barStyle="light-content" />
       <View style={st.fundo}>
-        {!!url && <Tocador key={url} url={url} />}
-        <TouchableOpacity style={[st.redondo, { top: insets.top + 10, left: insets.left + 14 }]} onPress={onFechar} hitSlop={12} accessibilityLabel={t('player.fechar')}>
+        {/* Só o espaço muda ao girar; o player não é remontado e o vídeo não para. */}
+        <View style={{ flex: 1, paddingTop: deitado ? 0 : topoBotao + BOTAO + 12, paddingHorizontal: deitado ? lado : 0 }}>
+          <View style={{ flex: 1 }}>{!!url && <Tocador key={url} url={url} />}</View>
+        </View>
+        <TouchableOpacity style={[st.redondo, { top: topoBotao, left: borda }]} onPress={onFechar} hitSlop={12} accessibilityLabel={t('player.fechar')}>
           <Ionicons name="close" size={24} color="#fff" />
         </TouchableOpacity>
         {podeSalvar && !!url && (
-          <TouchableOpacity style={[st.redondo, { top: insets.top + 10, right: insets.right + 14 }]} onPress={salvar} hitSlop={12}
+          <TouchableOpacity style={[st.redondo, { top: topoBotao, right: borda }]} onPress={salvar} hitSlop={12}
             accessibilityLabel={t('galeria.titulo')} disabled={salvando}>
             {salvando ? <ActivityIndicator color="#fff" /> : <Ionicons name="download-outline" size={22} color="#fff" />}
           </TouchableOpacity>
@@ -90,11 +104,13 @@ export default function PlayerDeVideo({ url, onFechar, podeSalvar = true }: {
   );
 }
 
+const BOTAO = 44;
+
 const st = StyleSheet.create({
   fundo: { flex: 1, backgroundColor: '#000' },
   video: { flex: 1, backgroundColor: '#000' },
   centro: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: 14 },
-  redondo: { position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center' },
+  redondo: { position: 'absolute', width: BOTAO, height: BOTAO, borderRadius: BOTAO / 2, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   erroTexto: { color: '#fff', fontSize: 15 },
   botao: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 999, paddingVertical: 10, paddingHorizontal: 16 },
   botaoTexto: { color: '#fff', fontWeight: '700' },

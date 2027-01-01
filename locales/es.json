@@ -25,7 +25,8 @@
       "faixa_other": "{{count}} mensajes programados"
   },
   "cameraChat": {
-      "dica": "Toca para foto · mantén para video",
+      "dica": "Toca para foto · mantén para grabar video",
+      "parar": "Toca para parar",
       "refazer": "Repetir",
       "enviar": "Enviar",
       "videoGravado": "Video grabado ({{t}})"

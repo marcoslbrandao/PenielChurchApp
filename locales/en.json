@@ -25,7 +25,8 @@
       "faixa_other": "{{count}} scheduled messages"
   },
   "cameraChat": {
-      "dica": "Tap for photo · hold for video",
+      "dica": "Tap for photo · hold to start video",
+      "parar": "Tap to stop",
       "refazer": "Retake",
       "enviar": "Send",
       "videoGravado": "Video recorded ({{t}})"

@@ -127,6 +127,10 @@ export function destinoDaNotificacao(
       // Área do Pastor (12/11/2026): lembrete de compromisso ou avulso.
       if (!acesso.logado) return SININHO;
       return { nome: 'Pastor', params: dados.aba ? { aba: dados.aba } : undefined };
+    case 'convite_pastor':
+      // O pastor convidou para um compromisso, mudou, cancelou, ou é o
+      // lembrete que a pessoa escolheu (01/01/2027).
+      return acesso.logado && dados.id ? { nome: 'Convite', params: { id: dados.id } } : SININHO;
     case 'conversa':
       // Conversa privada (11/11/2026): abre a tela Conversas já na conversa.
       // Rota do Stack (modal), como Devocionais.

@@ -24,6 +24,7 @@ import {
   souPastor, carregarTudo, salvarCompromisso, apagarCompromisso, statusCompromisso, salvarNota, apagarNota,
   salvarLembrete, marcarLembrete, apagarLembrete, buscarPessoas, listaPastores, adicionarPastor, removerPastor,
   paraISO, dataDe, horaDe, chaveDia,
+  lideresDaIgreja, buscarConvidaveis, convidadosDe, convidar, podeNoCalendario, type Convidavel,
 } from '../lib/pastor';
 
 const COR = '#3B2E8C';
@@ -65,9 +66,76 @@ function CampoPessoa({ nome, setNome, setMemberId, C, s, t }: {
   );
 }
 
+// ─── Convidados (01/01/2027) ─────────────────────────────────────────────────
+// Líderes de uma vez, um a um, ou qualquer membro pela busca. Cada um recebe a
+// notificação ao salvar e escolhe o próprio lembrete (screens/ConviteScreen).
+function Convidados({ lista, setLista, lideres, C, s, t }: {
+  lista: Convidavel[]; setLista: React.Dispatch<React.SetStateAction<Convidavel[]>>; lideres: Convidavel[];
+  C: ThemeColors; s: ReturnType<typeof estilos>; t: any;
+}) {
+  const [verLideres, setVerLideres] = useState(false);
+  const [busca, setBusca] = useState('');
+  const [achados, setAchados] = useState<Convidavel[]>([]);
+  useEffect(() => {
+    if (busca.trim().length < 2) { setAchados([]); return; }
+    let vivo = true;
+    const id = setTimeout(() => buscarConvidaveis(busca).then(r => { if (vivo) setAchados(r); }), 250);
+    return () => { vivo = false; clearTimeout(id); };
+  }, [busca]);
+  const dentro = new Set(lista.map(p => p.id));
+  const todos = lideres.length > 0 && lideres.every(l => dentro.has(l.id));
+  const alternar = (p: Convidavel) => setLista(l => (l.some(x => x.id === p.id) ? l.filter(x => x.id !== p.id) : [...l, p]));
+  const alternarTodos = () => setLista(l => {
+    const ids = new Set(lideres.map(x => x.id));
+    const resto = l.filter(x => !ids.has(x.id));
+    return todos ? resto : [...resto, ...lideres];
+  });
+  const linha = (p: Convidavel) => (
+    <TouchableOpacity key={p.id} style={s.linhaPessoa} onPress={() => alternar(p)}>
+      <Ionicons name={dentro.has(p.id) ? 'checkbox' : 'square-outline'} size={21} color={COR} />
+      <Text style={[s.texto, { flex: 1, marginLeft: 10 }]} numberOfLines={1}>{p.nome}</Text>
+      {!p.recebe && <Ionicons name="notifications-off-outline" size={16} color={C.textDim} />}
+    </TouchableOpacity>
+  );
+  const semPush = lista.filter(p => !p.recebe).length;
+  return (
+    <View style={[s.caixa, { borderColor: C.border }]}>
+      <Text style={s.textoForte}>👥 {t('pastor.convidar')}{lista.length ? ` · ${lista.length}` : ''}</Text>
+      <Text style={s.sub}>{t('pastor.convidarSub')}</Text>
+      <View style={[s.chips, { marginTop: 10 }]}>
+        {lideres.length > 0 && (
+          <TouchableOpacity onPress={alternarTodos} style={[s.chip, { borderColor: COR, backgroundColor: todos ? COR : 'transparent' }]}>
+            <Text style={{ color: todos ? '#fff' : C.text, fontWeight: '700', fontSize: 12.5 }}>{todos ? '✓ ' : ''}{t('pastor.todosLideres', { n: lideres.length })}</Text>
+          </TouchableOpacity>
+        )}
+        {lideres.length > 0 && (
+          <TouchableOpacity onPress={() => setVerLideres(v => !v)} style={[s.chip, { borderColor: COR + '55' }]}>
+            <Text style={{ color: C.text, fontWeight: '700', fontSize: 12.5 }}>{t('pastor.escolherLideres')} {verLideres ? '▴' : '▾'}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+      {verLideres && lideres.map(linha)}
+      <TextInput style={[s.campo, { marginTop: 10 }]} value={busca} onChangeText={setBusca} placeholder={t('pastor.buscarConvidado')} placeholderTextColor={C.textDim} />
+      {achados.slice(0, 8).map(linha)}
+      {lista.length > 0 && (
+        <View style={[s.chips, { marginTop: 10 }]}>
+          {lista.map(p => (
+            <TouchableOpacity key={p.id} onPress={() => alternar(p)} style={[s.chip, { borderColor: 'transparent', backgroundColor: COR + '18', flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+              <Text style={{ color: C.text, fontWeight: '600', fontSize: 12.5 }}>{p.nome}</Text>
+              <Ionicons name="close" size={13} color={C.textMuted} />
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+      {semPush > 0 && <Text style={[s.sub, { marginTop: 8 }]}>🔕 {t('pastor.semNotificacao', { n: semPush })}</Text>}
+    </View>
+  );
+}
+
 // ─── Compromisso ────────────────────────────────────────────────────────────
-function CompromissoModal({ visivel, inicial, C, s, t, onFechar, onSalvo, onAnotar }: {
-  visivel: boolean; inicial: Compromisso | null; C: ThemeColors; s: ReturnType<typeof estilos>; t: any;
+function CompromissoModal({ visivel, inicial, meuId, lideres, C, s, t, onFechar, onSalvo, onAnotar }: {
+  visivel: boolean; inicial: Compromisso | null; meuId: string | null; lideres: Convidavel[];
+  C: ThemeColors; s: ReturnType<typeof estilos>; t: any;
   onFechar: () => void; onSalvo: () => void; onAnotar: (c: Compromisso) => void;
 }) {
   const [titulo, setTitulo] = useState('');
@@ -80,6 +148,11 @@ function CompromissoModal({ visivel, inicial, C, s, t, onFechar, onSalvo, onAnot
   const [local, setLocal] = useState('');
   const [lembrete, setLembrete] = useState<number | null>(60);
   const [compartilhado, setCompartilhado] = useState(false);
+  const [noCalendario, setNoCalendario] = useState(false);
+  const [lista, setLista] = useState<Convidavel[]>([]);
+  // Quem já estava convidado ao abrir. null = ainda carregando (ou falhou).
+  const [antes, setAntes] = useState<string[] | null>([]);
+  const idSalvo = useRef<string | undefined>(undefined);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
@@ -91,7 +164,18 @@ function CompromissoModal({ visivel, inicial, C, s, t, onFechar, onSalvo, onAnot
     setHoraFim(inicial?.fim ? horaDe(inicial.fim) : '');
     setLocal(inicial?.local ?? ''); setLembrete(inicial ? inicial.lembrete_min : 60);
     setCompartilhado(!!inicial?.compartilhado);
+    setNoCalendario(!!inicial?.no_calendario);
+    idSalvo.current = inicial?.id;
+    setLista([]); setAntes(inicial ? null : []);
+    if (!inicial) return;
+    let vivo = true;
+    convidadosDe(inicial.id).then(r => { if (vivo && r) { setLista(r); setAntes(r.map(p => p.id)); } });
+    return () => { vivo = false; };
   }, [visivel, inicial]);
+
+  // Compromisso de outro pastor (compartilhado): só quem criou convida.
+  const meu = !inicial || inicial.dono === meuId;
+  const novos = antes ? lista.filter(p => !antes.includes(p.id)).length : 0;
 
   const salvar = async () => {
     if (!titulo.trim()) return Alert.alert(t('pastor.faltaTitulo'));
@@ -99,25 +183,55 @@ function CompromissoModal({ visivel, inicial, C, s, t, onFechar, onSalvo, onAnot
     if (!ini) return Alert.alert(t('pastor.dataHoraInvalida'));
     const fim = horaFim.trim() ? paraISO(data, horaFim) : null;
     if (horaFim.trim() && (!fim || fim < ini)) return Alert.alert(t('pastor.horaFimInvalida'));
+    // Já tinha convidados e mudou algo que eles veem: pergunta se avisa.
+    const mudou = !!inicial && inicial.status === 'agendado' && (
+      new Date(inicial.inicio).getTime() !== new Date(ini).getTime() || (inicial.local ?? '') !== local.trim() || inicial.titulo !== titulo.trim());
+    const ficam = (antes ?? []).some(id => lista.some(p => p.id === id));
+    let avisar = false;
+    if (meu && mudou && ficam) {
+      const resp = await new Promise<'sim' | 'nao' | 'voltar'>(ok => Alert.alert(t('pastor.avisarMudanca'), t('pastor.avisarMudancaSub'), [
+        { text: t('common.cancelar'), style: 'cancel', onPress: () => ok('voltar') },
+        { text: t('pastor.naoAvisar'), onPress: () => ok('nao') },
+        { text: t('pastor.avisar'), onPress: () => ok('sim') },
+      ], { cancelable: false }));
+      if (resp === 'voltar') return;
+      avisar = resp === 'sim';
+    }
     setSalvando(true);
     const r = await salvarCompromisso({
-      id: inicial?.id, titulo, tipo, pessoa, member_id: memberId, inicio: ini, fim, local,
-      lembrete_min: lembrete, compartilhado, status: inicial?.status ?? 'agendado',
+      id: idSalvo.current, titulo, tipo, pessoa, member_id: memberId, inicio: ini, fim, local,
+      lembrete_min: lembrete, compartilhado, no_calendario: noCalendario, status: inicial?.status ?? 'agendado',
     });
+    if (r.erro || !r.id) { setSalvando(false); return Alert.alert(t('common.erro'), r.erro ?? ''); }
+    // Se o convite falhar, tentar de novo não pode criar outro compromisso.
+    idSalvo.current = r.id;
+    // `antes` nulo = a lista não carregou: não mexe nos convidados.
+    if (meu && antes && (lista.length > 0 || antes.length > 0)) {
+      const c = await convidar(r.id, lista.map(p => p.id), avisar);
+      if (c !== 'ok') { setSalvando(false); return Alert.alert(t('pastor.conviteFalhou'), c); }
+    }
     setSalvando(false);
-    if (r !== 'ok') return Alert.alert(t('common.erro'), r);
     onSalvo();
   };
 
   const mudarStatus = async (st: Compromisso['status']) => {
     if (!inicial) return;
+    // Cancelar avisa os convidados na hora: confirma antes.
+    if (st === 'cancelado' && antes?.length) {
+      const sim = await new Promise<boolean>(ok => Alert.alert(t('pastor.cancelarTitulo'), t('pastor.convidadosAvisados', { n: antes.length }), [
+        { text: t('pastor.voltar'), style: 'cancel', onPress: () => ok(false) },
+        { text: t('pastor.cancelarCompromisso'), style: 'destructive', onPress: () => ok(true) },
+      ], { cancelable: false }));
+      if (!sim) return;
+    }
     const r = await statusCompromisso(inicial.id, st);
     if (r !== 'ok') return Alert.alert(t('common.erro'), r);
     onSalvo();
   };
   const apagar = () => {
     if (!inicial) return;
-    Alert.alert(t('pastor.apagarCompromisso'), inicial.titulo, [
+    const avisa = !!antes?.length && inicial.status === 'agendado' && new Date(inicial.inicio).getTime() > Date.now();
+    Alert.alert(t('pastor.apagarCompromisso'), avisa ? `${inicial.titulo}\n\n${t('pastor.convidadosAvisados', { n: antes!.length })}` : inicial.titulo, [
       { text: t('common.cancelar'), style: 'cancel' },
       { text: t('pastor.apagar'), style: 'destructive', onPress: async () => { const r = await apagarCompromisso(inicial.id); if (r === 'ok') onSalvo(); else Alert.alert(t('common.erro'), r); } },
     ]);
@@ -183,7 +297,7 @@ function CompromissoModal({ visivel, inicial, C, s, t, onFechar, onSalvo, onAnot
             </View>
             <Text style={s.rotulo}>{t('pastor.local')}</Text>
             <TextInput style={s.campo} value={local} onChangeText={setLocal} maxLength={200} placeholder={t('pastor.localEx')} placeholderTextColor={C.textDim} />
-            <Text style={s.rotulo}>{t('pastor.lembrar')}</Text>
+            <Text style={s.rotulo}>{t('pastor.lembrarMe')}</Text>
             <View style={s.chips}>
               {LEMBRETES_MIN.map(m => (
                 <TouchableOpacity key={String(m)} onPress={() => setLembrete(m)} style={[s.chip, { borderColor: COR + '55', backgroundColor: lembrete === m ? COR : 'transparent' }]}>
@@ -191,6 +305,18 @@ function CompromissoModal({ visivel, inicial, C, s, t, onFechar, onSalvo, onAnot
                 </TouchableOpacity>
               ))}
             </View>
+            {meu && (antes
+              ? <Convidados lista={lista} setLista={setLista} lideres={lideres} C={C} s={s} t={t} />
+              : <ActivityIndicator color={COR} style={{ marginTop: 16 }} />)}
+            {podeNoCalendario(tipo) ? (
+              <View style={s.linhaSwitch}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.textoForte}>{t('pastor.noCalendario')}</Text>
+                  <Text style={s.sub}>{t('pastor.noCalendarioSub')}</Text>
+                </View>
+                <Switch value={noCalendario} onValueChange={setNoCalendario} trackColor={{ true: COR }} />
+              </View>
+            ) : <Text style={[s.sub, { marginTop: 14 }]}>🔒 {t('pastor.sigiloCalendario')}</Text>}
             <View style={s.linhaSwitch}>
               <View style={{ flex: 1 }}>
                 <Text style={s.textoForte}>{t('pastor.compartilhar')}</Text>
@@ -199,7 +325,7 @@ function CompromissoModal({ visivel, inicial, C, s, t, onFechar, onSalvo, onAnot
               <Switch value={compartilhado} onValueChange={setCompartilhado} trackColor={{ true: COR }} />
             </View>
             <TouchableOpacity style={[s.botao, salvando && { opacity: 0.6 }]} onPress={salvar} disabled={salvando}>
-              {salvando ? <ActivityIndicator color="#fff" /> : <Text style={s.botaoTexto}>{t('pastor.salvar')}</Text>}
+              {salvando ? <ActivityIndicator color="#fff" /> : <Text style={s.botaoTexto}>{novos > 0 ? t('pastor.salvarEAvisar', { n: novos }) : t('pastor.salvar')}</Text>}
             </TouchableOpacity>
             {inicial && (
               <TouchableOpacity onPress={apagar} style={{ alignSelf: 'center', padding: 12 }}>
@@ -408,6 +534,8 @@ export default function PastorScreen() {
   const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
   const [notas, setNotas] = useState<Nota[]>([]);
   const [lembretes, setLembretes] = useState<Lembrete[]>([]);
+  const [convidados, setConvidados] = useState<Record<string, number>>({});
+  const [lideres, setLideres] = useState<Convidavel[]>([]);
   const [atualizando, setAtualizando] = useState(false);
   const [passados, setPassados] = useState(false);
   const [busca, setBusca] = useState('');
@@ -442,7 +570,9 @@ export default function PastorScreen() {
     if (puxou) setAtualizando(true);
     const r = await carregarTudo();
     setCompromissos(r.compromissos); setNotas(r.notas); setLembretes(r.lembretes);
+    setConvidados(r.convidados);
     setAtualizando(false);
+    lideresDaIgreja().then(setLideres);
   }, []);
   useFocusEffect(useCallback(() => { if (pastor && destrancado) carregar(); }, [pastor, destrancado, carregar]));
   useEffect(() => { if (route.params?.aba) setAba(route.params.aba); }, [route.params?.aba]);
@@ -561,6 +691,8 @@ export default function PastorScreen() {
                       <View style={{ flexDirection: 'row', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                         {c.status === 'feito' && <Text style={[s.selo, { backgroundColor: C.success + '22', color: C.success }]}>✓ {t('pastor.feito')}</Text>}
                         {c.status === 'cancelado' && <Text style={[s.selo, { backgroundColor: C.textMuted + '22', color: C.textMuted }]}>{t('pastor.cancelado')}</Text>}
+                        {!!convidados[c.id] && <Text style={[s.selo, { backgroundColor: C.success + '22', color: C.success }]}>📨 {t('pastor.nConvidados', { n: convidados[c.id] })}</Text>}
+                        {c.no_calendario && <Text style={[s.selo, { backgroundColor: '#0E9F9A22', color: '#0E9F9A' }]}>🗓️ {t('pastor.noCalendarioCurto')}</Text>}
                         {c.compartilhado && <Text style={[s.selo, { backgroundColor: COR + '18', color: COR }]}>👥 {t('pastor.compartilhadoCurto')}</Text>}
                         {c.dono !== meuId && <Text style={[s.selo, { backgroundColor: COR + '18', color: COR }]}>{t('pastor.deOutroPastor')}</Text>}
                         {!!notas.find(n => n.compromisso_id === c.id) && <Text style={[s.selo, { backgroundColor: '#F5C84233', color: '#7A6010' }]}>📝 {t('pastor.temAnotacao')}</Text>}
@@ -631,7 +763,7 @@ export default function PastorScreen() {
       </TouchableOpacity>
 
       <CompromissoModal
-        visivel={!!compModal} inicial={compModal?.c ?? null} C={C} s={s} t={t}
+        visivel={!!compModal} inicial={compModal?.c ?? null} meuId={meuId} lideres={lideres} C={C} s={s} t={t}
         onFechar={() => setCompModal(null)} onSalvo={() => { setCompModal(null); carregar(); }}
         onAnotar={c => { setCompModal(null); setNotaModal({ n: notas.find(n => n.compromisso_id === c.id) ?? null, de: c }); }}
       />
@@ -672,6 +804,7 @@ function estilos(C: ThemeColors) {
     chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1 },
     pilula: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999 },
     pilulaTexto: { color: '#fff', fontWeight: '700', fontSize: 12.5 },
+    caixa: { borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 14 },
     linhaSwitch: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
     linhaPessoa: { flexDirection: 'row', alignItems: 'center', paddingVertical: 9, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
     sugestoes: { borderWidth: 1, borderRadius: 12, marginTop: 4, overflow: 'hidden' },

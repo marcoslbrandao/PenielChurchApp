@@ -20,7 +20,12 @@ export type Compromisso = {
   id: string; dono: string; titulo: string; tipo: TipoCompromisso; pessoa: string | null; member_id: string | null;
   inicio: string; fim: string | null; local: string | null; status: 'agendado' | 'feito' | 'cancelado';
   lembrete_min: number | null; compartilhado: boolean;
+  /** Aparece no calendário da igreja (todos veem). Nunca em aconselhamento e visita. */
+  no_calendario?: boolean;
 };
+/** Quem pode ser convidado. `recebe` = tem celular com notificação ligada. */
+export type Convidavel = { id: string; nome: string; recebe: boolean; funcoes?: string[] };
+export const podeNoCalendario = (t: TipoCompromisso) => t !== 'aconselhamento' && t !== 'visita';
 export type Nota = {
   id: string; dono: string; compromisso_id: string | null; pessoa: string | null; member_id: string | null;
   titulo: string; texto: string; proximo_passo: string | null; compartilhado: boolean; created_at: string; updated_at: string;
@@ -34,30 +39,58 @@ export async function souPastor(): Promise<boolean> {
 }
 
 export async function carregarTudo() {
-  const [c, n, l] = await Promise.all([
+  const [c, n, l, v] = await Promise.all([
     supabase.from('pastor_compromissos').select('*').order('inicio', { ascending: true }),
     supabase.from('pastor_notas').select('*').order('updated_at', { ascending: false }).limit(300),
     supabase.from('pastor_lembretes').select('id, texto, quando, feito').order('quando', { ascending: true }),
+    supabase.from('pastor_convites').select('compromisso_id'),
   ]);
+  // Quantos convidados tem cada compromisso.
+  const convidados: Record<string, number> = {};
+  for (const x of (v.data ?? []) as { compromisso_id: string }[]) convidados[x.compromisso_id] = (convidados[x.compromisso_id] ?? 0) + 1;
   return {
     compromissos: (c.data ?? []) as Compromisso[],
     notas: (n.data ?? []) as Nota[],
     lembretes: (l.data ?? []) as Lembrete[],
+    convidados,
   };
 }
 
 const erro = (e: any) => (e ? (e.message || 'erro') : 'ok');
 
-export async function salvarCompromisso(c: Partial<Compromisso>) {
+/** Grava e devolve o id (para convidar em seguida). */
+export async function salvarCompromisso(c: Partial<Compromisso>): Promise<{ id?: string; erro?: string }> {
   const linha = {
     titulo: c.titulo?.trim(), tipo: c.tipo ?? 'reuniao', pessoa: c.pessoa?.trim() || null, member_id: c.member_id ?? null,
     inicio: c.inicio, fim: c.fim ?? null, local: c.local?.trim() || null, status: c.status ?? 'agendado',
     lembrete_min: c.lembrete_min ?? null, compartilhado: !!c.compartilhado,
+    no_calendario: !!c.no_calendario && podeNoCalendario(c.tipo ?? 'reuniao'),
   };
-  const { error } = c.id
-    ? await supabase.from('pastor_compromissos').update(linha).eq('id', c.id)
-    : await supabase.from('pastor_compromissos').insert(linha);
-  return erro(error);
+  const { data, error } = c.id
+    ? await supabase.from('pastor_compromissos').update(linha).eq('id', c.id).select('id').maybeSingle()
+    : await supabase.from('pastor_compromissos').insert(linha).select('id').single();
+  if (error) return { erro: error.message || 'erro' };
+  return { id: data?.id ?? c.id };
+}
+
+// ── Convidados (01/01/2027) ──
+export async function lideresDaIgreja(): Promise<Convidavel[]> {
+  const { data } = await supabase.rpc('pastor_lideres');
+  return (data ?? []) as Convidavel[];
+}
+export async function buscarConvidaveis(busca: string): Promise<Convidavel[]> {
+  if (busca.trim().length < 2) return [];
+  const { data } = await supabase.rpc('pastor_buscar_contas', { p_busca: busca.trim() });
+  return (data ?? []) as Convidavel[];
+}
+/** null = não deu para ler (não confundir com "ninguém"). */
+export async function convidadosDe(id: string): Promise<Convidavel[] | null> {
+  const { data, error } = await supabase.rpc('pastor_convidados', { p_id: id });
+  return error ? null : ((data ?? []) as Convidavel[]);
+}
+/** Deixa a lista igual a `ids`; os novos recebem a notificação. */
+export async function convidar(id: string, ids: string[], avisarMudanca: boolean) {
+  return erro((await supabase.rpc('pastor_convidar', { p_id: id, p_users: ids, p_avisar_mudanca: avisarMudanca })).error);
 }
 export async function apagarCompromisso(id: string) {
   return erro((await supabase.from('pastor_compromissos').delete().eq('id', id)).error);

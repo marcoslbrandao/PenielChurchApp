@@ -17,6 +17,7 @@ import {
   CategoriaCal, DataCal, carregarCalendario, minhasCategoriasEditaveis, salvarData, apagarData,
   diaLocal, isoDoDia, cobreDia, horaCurta, assinarCalendario, adicionarUmaData, mascaraHora, horaValida, eventosComInscricao,
 } from '../lib/calendario';
+import { meusConvites, conviteComoData, CATEGORIA_CONVITES } from '../lib/convites';
 import { dataBR, isoDeBR, mascaraData } from '../lib/eventos';
 import { useCampoTraduzido } from '../lib/useTraducao';
 
@@ -42,8 +43,17 @@ function useCalendario() {
   const [atualizando, setAtualizando] = useState(false);
   const recarregar = useCallback(async (puxou = false) => {
     if (puxou) setAtualizando(true);
-    const [r, e] = await Promise.all([carregarCalendario(), minhasCategoriasEditaveis()]);
-    setCategorias(r.categorias); setDatas(r.datas); setEditaveis(e);
+    const [r, e, todos] = await Promise.all([carregarCalendario(), minhasCategoriasEditaveis(), meusConvites()]);
+    // Compromissos do pastor com esta pessoa entram junto, só para ela. Se o
+    // mesmo também está no calendário da igreja, mostra uma vez só.
+    const convites = todos.filter(c => c.status !== 'cancelado');
+    const repetidas = new Set(convites.map(c => c.data_igreja_id).filter(Boolean));
+    const ordem = (d: DataCal) => `${d.data_inicio} ${d.hora_inicio ?? ''}`;
+    setCategorias(convites.length ? [...r.categorias, CATEGORIA_CONVITES] : r.categorias);
+    setDatas(convites.length
+      ? [...r.datas.filter(d => !repetidas.has(d.id)), ...convites.map(conviteComoData)].sort((a, b) => ordem(a).localeCompare(ordem(b)))
+      : r.datas);
+    setEditaveis(e);
     setCarregando(false); setAtualizando(false);
   }, []);
   useFocusEffect(useCallback(() => { recarregar(); }, [recarregar]));
@@ -56,7 +66,12 @@ function LinhaData({ d, cat, C, podeEditar, onEditar }: {
 }) {
   const { t } = useTranslation();
   const navegacao = useNavigation<any>();
-  const titulo = useCampoTraduzido(d.titulo, 'calendario_datas', d.id, 'titulo');
+  // Convite é particular: não passa pela tradução (que guarda o texto).
+  const titulo = useCampoTraduzido(d.titulo, 'calendario_datas', d.convite ? null : d.id, 'titulo');
+  const abrir = d.convite
+    ? () => navegacao.navigate(d.convite!.souDono ? 'Pastor' : 'Convite', d.convite!.souDono ? undefined : { id: d.id })
+    : podeEditar ? onEditar : undefined;
+  const podeLevar = !d.convite || !!d.convite.token || !!d.convite.dataIgrejaId;
   const DIAS = t('agenda.diasSemana', { returnObjects: true }) as string[];
   const ini = diaLocal(d.data_inicio);
   const cor = cat?.cor ?? '#534AB7';
@@ -66,8 +81,8 @@ function LinhaData({ d, cat, C, podeEditar, onEditar }: {
   ].join(' · ');
   return (
     <TouchableOpacity
-      activeOpacity={podeEditar ? 0.7 : 1}
-      onPress={podeEditar ? onEditar : undefined}
+      activeOpacity={abrir ? 0.7 : 1}
+      onPress={abrir}
       style={[st.linha, { backgroundColor: C.cardBg, borderColor: cor + '40' }]}
     >
       <View style={[st.emojiBolha, { backgroundColor: cor + '22' }]}>
@@ -85,21 +100,21 @@ function LinhaData({ d, cat, C, podeEditar, onEditar }: {
           </TouchableOpacity>
         )}
       </View>
-      <TouchableOpacity
+      {podeLevar && <TouchableOpacity
         onPress={() => adicionarUmaData(d, cat).catch(() => Alert.alert(t('common.erro'), t('calendario.erroAbrir')))}
         hitSlop={8}
         accessibilityLabel={t('calendario.adicionarData')}
         style={[st.mais, { backgroundColor: cor + '1A' }]}
       >
         <Ionicons name="add" size={20} color={cor} />
-      </TouchableOpacity>
+      </TouchableOpacity>}
     </TouchableOpacity>
   );
 }
 
 // Linha da visão do ano (título traduzido como na lista do mês).
 function MiniLinha({ d, cor, C, mesIni }: { d: DataCal; cor?: string; C: Paleta; mesIni: string }) {
-  const titulo = useCampoTraduzido(d.titulo, 'calendario_datas', d.id, 'titulo');
+  const titulo = useCampoTraduzido(d.titulo, 'calendario_datas', d.convite ? null : d.id, 'titulo');
   // Evento que começou no mês anterior mostra o dia 01.
   const dia = d.data_inicio < mesIni ? '01' : d.data_inicio.slice(8, 10);
   return (
@@ -434,7 +449,7 @@ export default function CalendarioAnual({ modo, C, onAbrirMes, mesInicial }: {
           </View>
           <Text style={[st.dica, { color: C.textMuted }]}>{t('calendario.toqueMes')}</Text>
         </ScrollView>
-        <ModalAssinar visivel={assinar} onFechar={() => setAssinar(false)} categorias={categorias} C={C} />
+        <ModalAssinar visivel={assinar} onFechar={() => setAssinar(false)} categorias={categorias.filter(c => c.id !== CATEGORIA_CONVITES.id)} C={C} />
       </View>
     );
   }
@@ -520,7 +535,7 @@ export default function CalendarioAnual({ modo, C, onAbrirMes, mesInicial }: {
         </TouchableOpacity>
       )}
 
-      <ModalAssinar visivel={assinar} onFechar={() => setAssinar(false)} categorias={categorias} C={C} />
+      <ModalAssinar visivel={assinar} onFechar={() => setAssinar(false)} categorias={categorias.filter(c => c.id !== CATEGORIA_CONVITES.id)} C={C} />
       <EditorData
         visivel={!!editor} inicial={editor?.d ?? null} diaSugerido={diaSel} categorias={categorias}
         editaveis={editaveis} C={C} onFechar={() => setEditor(null)}

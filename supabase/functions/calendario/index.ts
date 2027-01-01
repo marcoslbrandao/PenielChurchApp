@@ -8,6 +8,9 @@
 //                                     então data nova aparece no celular)
 //   GET /calendario?cats=ceia,alive → só as categorias escolhidas
 //   GET /calendario?id=<uuid>       → uma data só (o "+" de cada evento)
+//   GET /calendario?convite=<token> → um compromisso para o qual o pastor
+//                                     convidou a pessoa (01/01/2027; o token é
+//                                     só dela e não aparece no calendário geral)
 //
 // No iPhone o app abre `webcal://…/calendario` (Assinar calendário?) ou o link
 // https com ?id= (Adicionar evento?). No Android usa o Google Agenda.
@@ -94,12 +97,24 @@ function vevent(d: Data, cat: Categoria | undefined) {
 Deno.serve(async (req) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Método não permitido', { status: 405 });
   const url = new URL(req.url);
-  const id = url.searchParams.get('id');
+  const convite = url.searchParams.get('convite');
+  const id = url.searchParams.get('id') ?? convite;
   const cats = (url.searchParams.get('cats') ?? '').split(',').map(s => s.trim()).filter(s => /^[a-z0-9_-]{1,30}$/.test(s));
 
   const db = createClient(SUPABASE_URL, ANON_KEY, { auth: { persistSession: false } });
   const { data: categorias } = await db.from('calendario_categorias').select('id, nome, emoji, cor').eq('ativa', true);
   const porId = new Map(((categorias ?? []) as Categoria[]).map(c => [c.id, c]));
+
+  if (convite) {
+    if (!UUID.test(convite)) return new Response('Evento não encontrado', { status: 404 });
+    const { data, error } = await db.rpc('convite_para_calendario', { p_token: convite });
+    const c = (data ?? [])[0];
+    if (error || !c) return new Response('Evento não encontrado', { status: 404 });
+    return resposta(req, 'Peniel Church', [{
+      id: c.id, categoria_id: '', titulo: c.titulo, descricao: `Com ${c.pastor}`, data_inicio: c.data_inicio, data_fim: null,
+      hora_inicio: c.hora_inicio, hora_fim: c.hora_fim, local: c.local, updated_at: c.updated_at,
+    }], porId, 'evento-peniel', 'private, no-store');
+  }
 
   let q = db.from('calendario_datas')
     .select('id, categoria_id, titulo, descricao, data_inicio, data_fim, hora_inicio, hora_fim, local, updated_at')
@@ -121,7 +136,10 @@ Deno.serve(async (req) => {
   const nome = cats.length === 1 && porId.get(cats[0])
     ? `Peniel Church · ${porId.get(cats[0])!.nome}`
     : 'Peniel Church';
+  return resposta(req, nome, datas, porId, id ? 'evento-peniel' : 'peniel-church', 'public, max-age=900');
+});
 
+function resposta(req: Request, nome: string, datas: Data[], porId: Map<string, Categoria>, arquivo: string, cache: string) {
   const linhas = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Peniel Church//Calendario//PT', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
     `X-WR-CALNAME:${texto(nome)}`, 'X-WR-TIMEZONE:Europe/London',
@@ -137,9 +155,9 @@ Deno.serve(async (req) => {
   return new Response(req.method === 'HEAD' ? null : corpo, {
     headers: {
       'Content-Type': 'text/calendar; charset=utf-8',
-      'Content-Disposition': `inline; filename="${id ? 'evento-peniel' : 'peniel-church'}.ics"`,
-      'Cache-Control': 'public, max-age=900',
+      'Content-Disposition': `inline; filename="${arquivo}.ics"`,
+      'Cache-Control': cache,
       'Access-Control-Allow-Origin': '*',
     },
   });
-});
+}

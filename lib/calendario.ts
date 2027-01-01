@@ -22,6 +22,8 @@ export type DataCal = {
   id: string; categoria_id: string; titulo: string; descricao: string | null;
   data_inicio: string; data_fim: string | null; hora_inicio: string | null; hora_fim: string | null;
   local: string | null; evento_id: string | null;
+  /** Compromisso do pastor com a pessoa (lib/convites.ts): só ela vê. */
+  convite?: { token: string | null; souDono: boolean; dataIgrejaId: string | null };
 };
 
 export const PALETA_CAL = [
@@ -108,7 +110,9 @@ function maisDuasHoras(h: string) {
 
 /** Uma data só no calendário do celular ("Adicionar evento?"). */
 export async function adicionarUmaData(d: DataCal, cat?: CategoriaCal) {
-  if (Platform.OS === 'ios') return Linking.openURL(`${BASE}?id=${d.id}`);
+  if (Platform.OS === 'ios') {
+    return Linking.openURL(d.convite?.token ? `${BASE}?convite=${d.convite.token}` : `${BASE}?id=${d.convite?.dataIgrejaId ?? d.id}`);
+  }
   const fim = d.data_fim ?? d.data_inicio;
   const datas = d.hora_inicio
     ? `${googleData(d.data_inicio, d.hora_inicio)}/${googleData(fim, d.hora_fim ?? (d.data_fim ? d.hora_inicio : maisDuasHoras(d.hora_inicio)))}`

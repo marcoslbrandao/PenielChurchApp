@@ -27,6 +27,7 @@ import EventoScreen from './screens/EventoScreen';
 import TraducaoAoVivoScreen from './screens/TraducaoAoVivoScreen';
 import AuthScreen from './screens/AuthScreen';
 import PastorScreen from './screens/PastorScreen';
+import ConviteScreen from './screens/ConviteScreen';
 import AtivarMembroScreen from './screens/AtivarMembroScreen';
 import BemVindoScreen from './screens/BemVindoScreen';
 import { supabase } from './lib/supabase';
@@ -371,6 +372,12 @@ export default function App() {
               <Stack.Screen
                 name="Pastor"
                 component={PastorScreen}
+                options={{ presentation: 'modal' }}
+              />
+              {/* Compromisso para o qual o pastor convidou a pessoa (01/01/2027). */}
+              <Stack.Screen
+                name="Convite"
+                component={ConviteScreen}
                 options={{ presentation: 'modal' }}
               />
               <Stack.Screen
